@@ -88,6 +88,63 @@ ${sec.items.map((it) => `      <li>${link(it)}</li>`).join('\n')}
 `;
 fs.writeFileSync(path.join(out, 'terms.html'), termsHtml);
 
+// 업데이트 소식: data/updates.json(게임 안 소식과 같은 글) + site/compare.json(전후 사진 · site/img/news)
+{
+  const U = JSON.parse(fs.readFileSync(path.join(root, 'data', 'updates.json'), 'utf8'));
+  const C = JSON.parse(fs.readFileSync(path.join(root, 'site', 'compare.json'), 'utf8'));
+  const ea = (t) => esc(t).replace(/"/g, '&quot;');
+  const size = { square: 'width="720" height="720"', wide: 'width="1440" height="757"' };
+  for (const s of C.sections) for (const it of s.items) for (const v of ['old', 'new']) {
+    if (!fs.existsSync(path.join(root, 'site', 'img', 'news', v, it.f + '.jpg'))) throw new Error('missing photo: ' + v + '/' + it.f);
+  }
+  const shot = (cls, dir, ver, it, kind) => `<figure class="shot ${cls}"><img src="img/news/${dir}/${it.f}.jpg" ${size[kind]} loading="lazy" decoding="async" alt="${ea(it.name)}, ${ver}"><span class="tag">${ver} ${cls === 'before' ? '전' : '후'}</span></figure>`;
+  const cmp = `<section class="cmp" data-mode="side" aria-labelledby="cmpTitle">
+    <h3 class="cmp-title" id="cmpTitle">${esc(C.title)}</h3>
+    <p class="cmp-note">${esc(C.note)}</p>
+    <div class="cmp-bar">
+      <div class="switch" role="group" aria-label="보는 방식"><button type="button" data-mode="side" aria-pressed="true">나란히</button><button type="button" data-mode="slide" aria-pressed="false">겹쳐서 밀기</button></div>
+      <nav class="cmp-nav" aria-label="전후 사진 구역">${C.sections.map((s) => `<a href="#c-${s.id}">${esc(s.title)}</a>`).join('')}</nav>
+    </div>
+${C.sections.map((s) => `    <div class="group" id="c-${s.id}">
+      <h4>${esc(s.title)}</h4>
+      <p class="g-note">${esc(s.note)}</p>
+${s.items.map((it) => `      <article class="item" id="c-${it.f}">
+        <div class="item-head"><h5>${esc(it.name)}</h5><span class="where">${esc(it.ep)}</span></div>
+        <p>${esc(it.text)}</p>
+        <div class="pair ${s.kind}">
+          ${shot('before', 'old', C.from, it, s.kind)}
+          ${shot('after', 'new', C.v, it, s.kind)}
+        </div>
+        <input class="range" type="range" min="0" max="100" value="50" aria-label="${ea(it.name)} 전후 경계 위치">
+      </article>`).join('\n')}
+    </div>`).join('\n')}
+    <p class="cmp-foot">${esc(C.foot)}</p>
+  </section>`;
+  const list = (items) => `<ul class="ver-items">\n${items.map((t) => `      <li>${esc(t)}</li>`).join('\n')}\n    </ul>`;
+  const vid = (v) => 'v' + v.replace(/\./g, '-');
+  const [top, ...rest] = U;
+  const body = `  <article class="latest" id="${vid(top.v)}">
+    <div class="ver-head"><span class="ver-no">${esc(top.v)}</span><span class="ver-date">${esc(top.date)}</span><span class="stamp">최신</span></div>
+    <h2 class="ver-title">${esc(top.title)}</h2>
+    ${list(top.items)}
+    ${top.v === C.v ? cmp : ''}
+  </article>
+  <section class="older" aria-labelledby="olderTitle">
+    <h2 class="sec-title" id="olderTitle">지난 소식</h2>
+${rest.map((u) => `    <details id="${vid(u.v)}">
+      <summary><span class="ver-no">${esc(u.v)}</span><span class="ver-date">${esc(u.date)}</span><span class="t">${esc(u.title)}</span></summary>
+      ${list(u.items)}
+      ${u.v === C.v ? cmp : ''}
+    </details>`).join('\n')}
+  </section>`;
+  let nh = fs.readFileSync(path.join(root, 'site', 'news.html'), 'utf8');
+  if (!nh.includes('<!--UPDATES-->')) throw new Error('news.html: no <!--UPDATES-->');
+  nh = nh.replace('<!--UPDATES-->', () => body);
+  const nhash = [...nh.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => "'sha256-" + crypto.createHash('sha256').update(m[1]).digest('base64') + "'");
+  nh = nh.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n' + csp(nhash.join(' ') || "'none'"));
+  fs.writeFileSync(path.join(out, 'news.html'), nh);
+}
+
 // 웹 버전 첫 화면: 불러오는 중 화면과 세로 화면 안내를 게임 분위기에 맞춘다
 const p = path.join(out, 'play', 'index.html');
 let h = fs.readFileSync(p, 'utf8');

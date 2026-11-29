@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="마지막 방 — 버전마다 바뀐 점과 다시 만든 모델의 전후 사진.">
+<meta name="theme-color" content="#14110f">
+<meta property="og:title" content="마지막 방 — 업데이트 소식">
+<meta property="og:description" content="버전마다 바뀐 점과 다시 만든 모델의 전후 사진">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="마지막 방">
+<meta property="og:url" content="https://eunyool10.github.io/LastRoom/news.html">
+<meta property="og:image" content="https://eunyool10.github.io/LastRoom/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="마지막 방 — 고시원 307호를 비추는 손전등 불빛">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<title>마지막 방 — 업데이트 소식</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<style>
+:root {
+  --night: #13100e;
+  --night-2: #1c1815;
+  --paper: #ece4d6;
+  --paper-2: #e3d9c7;
+  --paper-edge: #cfc3ae;
+  --ink: #2b2622;
+  --red: #a3362a;
+  --text: #d8d0c4;
+  --text-dim: #9d9488;
+  --bright: #efe9df;
+  --hair: rgba(255, 255, 255, .08);
+  --serif: "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
+  --sans: "Nanum Gothic", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--night); color: var(--text); font-family: var(--sans); line-height: 1.65; -webkit-text-size-adjust: 100%; }
+a { color: inherit; }
+img { display: block; max-width: 100%; height: auto; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+:focus-visible { outline: 2px solid #d9b26a; outline-offset: 3px; }
+
+/* 맨 위 줄 (내려받기 페이지와 같다) */
+.top { border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+.mark { font-family: var(--serif); font-weight: 800; font-size: 18px; text-decoration: none; color: var(--bright); }
+.top nav { display: flex; gap: 22px; font-size: 14px; }
+.top nav a { text-decoration: none; color: var(--text-dim); }
+.top nav a:hover, .top nav a[aria-current="page"] { color: var(--bright); }
+
+/* 머리말 */
+.head { padding: 52px 0 8px; }
+.kicker { font-size: 14px; letter-spacing: .32em; color: var(--text-dim); margin: 0 0 8px; }
+h1 { font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 5.5vw, 56px); line-height: 1.1; margin: 0; color: var(--bright); }
+.sub { margin: 14px 0 0; color: var(--text-dim); font-size: 15px; max-width: 60ch; }
+
+/* 버전 */
+.latest { padding: 36px 0 8px; }
+.ver-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.ver-no { font-family: var(--serif); font-weight: 800; font-size: 22px; color: var(--bright); }
+.ver-date { font-size: 14px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.stamp { font-family: var(--serif); font-weight: 800; font-size: 13px; letter-spacing: .08em; padding: 2px 8px 0; border: 2px solid currentColor; color: #d46a5c; transform: rotate(-4deg); display: inline-block; }
+.ver-title { font-family: var(--serif); font-weight: 800; font-size: clamp(22px, 3vw, 28px); line-height: 1.35; margin: 8px 0 0; color: var(--bright); text-wrap: balance; }
+.ver-items { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.ver-items li { padding: 10px 0 10px 22px; border-bottom: 1px solid var(--hair); position: relative; font-size: 15px; max-width: 72ch; }
+.ver-items li::before { content: ""; position: absolute; left: 4px; top: 20px; width: 6px; height: 6px; background: var(--red); }
+
+/* 전후 사진 */
+.cmp { margin-top: 44px; }
+.cmp-title { font-family: var(--serif); font-weight: 800; font-size: 24px; margin: 0; color: var(--bright); }
+.cmp-note { margin: 6px 0 0; color: var(--text-dim); font-size: 15px; max-width: 64ch; }
+.cmp-bar {
+  position: sticky; top: 0; z-index: 5; margin-top: 16px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 0;
+  background: var(--night); border-bottom: 1px solid var(--hair);
+}
+.switch { display: inline-flex; gap: 3px; }
+.switch button {
+  font-family: var(--sans); font-weight: 700; font-size: 14px; cursor: pointer;
+  background: var(--paper-2); color: #4a423a; border: 1px solid var(--paper-edge);
+  padding: 8px 14px 7px; min-height: 40px;
+}
+.switch button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: inset 0 -3px 0 var(--red); }
+.cmp-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+.cmp-nav a { color: var(--text-dim); text-decoration: none; padding: 6px 0; }
+.cmp-nav a:hover { color: var(--bright); text-decoration: underline; text-underline-offset: 4px; }
+.group { padding-top: 30px; scroll-margin-top: 64px; }
+.group h4 { font-family: var(--serif); font-weight: 800; font-size: 20px; margin: 0; color: var(--bright); }
+.g-note { margin: 2px 0 10px; color: var(--text-dim); font-size: 14px; }
+.item { border-top: 1px solid var(--hair); padding: 18px 0 22px; display: grid; gap: 8px; scroll-margin-top: 64px; }
+.item-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.item h5 { font-size: 17px; font-weight: 800; margin: 0; color: var(--bright); }
+.where { font-size: 13px; color: var(--text-dim); }
+.item p { margin: 0; font-size: 15px; max-width: 68ch; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: relative; }
+.pair.square { max-width: 820px; }
+.shot { position: relative; margin: 0; min-width: 0; }
+.shot img { width: 100%; background: #0b0908; }
+.pair.square img { aspect-ratio: 1; }
+.pair.wide img { aspect-ratio: 1440 / 757; }
+.tag {
+  position: absolute; top: 8px; left: 8px; pointer-events: none;
+  font-size: 12px; font-weight: 700; line-height: 1; padding: 6px 8px 5px;
+  background: rgba(20, 17, 15, .82); color: var(--bright);
+}
+.after .tag { background: var(--red); color: #fff; }
+.range { display: none; width: 100%; max-width: 820px; margin: 4px 0 0; accent-color: var(--red); }
+.pair.wide + .range { max-width: none; }
+.cmp-foot { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--text-dim); }
+
+/* 겹쳐서 밀기 */
+.cmp[data-mode="slide"] .pair { display: block; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.cmp[data-mode="slide"] .after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--pos, 50%)); }
+.cmp[data-mode="slide"] .after .tag { left: auto; right: 8px; }
+.cmp[data-mode="slide"] .pair::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: var(--pos, 50%); width: 2px; margin-left: -1px;
+  background: var(--paper); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); pointer-events: none;
+}
+.cmp[data-mode="slide"] .range { display: block; }
+
+/* 지난 소식 */
+.older { padding: 56px 0 64px; }
+.sec-title { font-family: var(--serif); font-weight: 800; font-size: 26px; color: var(--bright); margin: 0 0 14px; }
+.older details { border-top: 1px solid var(--hair); }
+.older details:last-child { border-bottom: 1px solid var(--hair); }
+.older summary { display: grid; grid-template-columns: 70px 120px 1fr; gap: 4px 14px; align-items: baseline; padding: 14px 0; cursor: pointer; list-style: none; }
+.older summary::-webkit-details-marker { display: none; }
+.older summary .ver-no { font-size: 18px; }
+.older summary .t { font-family: var(--serif); font-weight: 700; font-size: 16px; color: var(--bright); }
+.older summary:hover .t { text-decoration: underline; text-underline-offset: 4px; }
+.older details[open] summary .t { color: #d9b26a; }
+.older .ver-items { margin: 0 0 16px; border-top: 0; }
+.older .ver-items li { font-size: 14px; color: #bdb5a8; }
+
+footer { border-top: 1px solid rgba(255, 255, 255, .07); padding: 26px 0 40px; font-size: 13px; color: #7d756a; }
+footer .wrap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+footer p { margin: 0; }
+footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
+
+@media (max-width: 640px) {
+  .group, .item { scroll-margin-top: 112px; }
+  .pair.wide { grid-template-columns: 1fr; }
+  .older summary { grid-template-columns: 56px 1fr; }
+  .older summary .t { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 0 16px; }
+  .top nav { gap: 14px; font-size: 13px; }
+  .top nav a.opt { display: none; }
+  .head { padding-top: 36px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="./">마지막 방</a>
+    <nav aria-label="바로 가기">
+      <a href="./#get">내려받기</a>
+      <a href="news.html" aria-current="page">업데이트 소식</a>
+      <a href="./#about">게임 소개</a>
+      <a class="opt" href="./#beta">베타 안내</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="head">
+    <p class="kicker">특수청소부의 기록</p>
+    <h1>업데이트 소식</h1>
+    <p class="sub">버전마다 바뀐 점을 모았어요. 게임을 켜면 새 버전이 있는지 확인하고 알려 드려요.</p>
+  </div>
+<!--UPDATES-->
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>저작권 소유 · 은율 &nbsp;·&nbsp; © 2026 은율. 모든 권리 보유. &nbsp;·&nbsp; 문의 <a href="mailto:eunyool100208@gmail.com">eunyool100208@gmail.com</a></p>
+    <p><a href="./">← 내려받기</a> &nbsp;<a href="terms.html">이용 안내 및 약관</a></p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var box = document.querySelector('.cmp');
+  if (!box) return;
+  var buttons = Array.prototype.slice.call(box.querySelectorAll('.switch button'));
+  function setMode(m) {
+    box.setAttribute('data-mode', m);
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === m)); });
+    try { localStorage.setItem('lr-cmp-mode', m); } catch (e) {}
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); }); });
+  try { var m = localStorage.getItem('lr-cmp-mode'); if (m === 'slide' || m === 'side') setMode(m); } catch (e) {}
+
+  function place(pair, pct) {
+    pct = Math.max(0, Math.min(100, pct));
+    pair.style.setProperty('--pos', pct + '%');
+    var r = pair.nextElementSibling;
+    if (r && r.classList.contains('range')) r.value = Math.round(pct);
+  }
+  Array.prototype.forEach.call(box.querySelectorAll('.range'), function (r) {
+    r.addEventListener('input', function () { place(r.previousElementSibling, Number(r.value)); });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('.pair'), function (pair) {
+    function at(e) { var b = pair.getBoundingClientRect(); place(pair, (e.clientX - b.left) / b.width * 100); }
+    pair.addEventListener('pointerdown', function (e) {
+      if (box.getAttribute('data-mode') !== 'slide') return;
+      pair.setPointerCapture(e.pointerId); at(e);
+    });
+    pair.addEventListener('pointermove', function (e) {
+      if (box.getAttribute('data-mode') !== 'slide' || !pair.hasPointerCapture(e.pointerId)) return;
+      at(e);
+    });
+  });
+})();
+</script>
+</body>
+</html>
