@@ -5,7 +5,7 @@ const RoomScript := preload("res://scripts/room.gd")
 const InspectScript := preload("res://scripts/inspect.gd")
 const BoardScript := preload("res://scripts/board.gd")
 const SAVE_PATH := "user://save.json"
-const VERSION := "1.5.0"
+const VERSION := "1.5.1"
 const CONTACT := "eunyool100208@gmail.com"
 
 var EPISODES: Array = []

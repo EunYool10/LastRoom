@@ -120,6 +120,23 @@ ${s.items.map((it) => `      <article class="item" id="c-${it.f}">
     </div>`).join('\n')}
     <p class="cmp-foot">${esc(C.foot)}</p>
   </section>`;
+  // 장별 소품 모음: site/props.json + data/episodes.json(장 이름 · 소품 수) + site/img/news/props/ep*.jpg
+  const PR = JSON.parse(fs.readFileSync(path.join(root, 'site', 'props.json'), 'utf8'));
+  const EP = JSON.parse(fs.readFileSync(path.join(root, 'data', 'episodes.json'), 'utf8')).EPISODES;
+  const eps = EP.map((e) => {
+    if (!fs.existsSync(path.join(root, 'site', 'img', 'news', 'props', `ep${e.no}.jpg`))) throw new Error('missing props sheet: ep' + e.no);
+    return { no: e.no, title: e.title, place: e.place, kinds: new Set(e.items.map((i) => i.model + '|' + (i.name || ''))).size, count: e.items.length };
+  });
+  const props = `<section class="props" aria-labelledby="propsTitle">
+    <h3 class="cmp-title" id="propsTitle">${esc(PR.title)}</h3>
+    <p class="cmp-note">${esc(PR.note)}</p>
+    <div class="ep-tabs" role="tablist" aria-label="장 고르기">${eps.map((e, i) => `<button type="button" role="tab" id="pt${e.no}" aria-controls="pp${e.no}" aria-selected="${i === 0}">${e.no}장<span>${esc(e.title)}</span></button>`).join('')}</div>
+${eps.map((e) => `    <figure class="sheet" id="pp${e.no}" role="tabpanel" aria-labelledby="pt${e.no}">
+      <a href="img/news/props/ep${e.no}.jpg"><img src="img/news/props/ep${e.no}.jpg" width="1800" height="1696" loading="lazy" decoding="async" alt="${ea(`${e.no}장 ${e.title}의 소품 ${e.kinds}종을 한 장에 모은 사진`)}"></a>
+      <figcaption>${e.no}장 · ${esc(e.title)} — ${esc(e.place)} · 소품 ${e.kinds}종 ${e.count}개</figcaption>
+    </figure>`).join('\n')}
+    <p class="cmp-foot">${esc(PR.foot)}</p>
+  </section>`;
   const list = (items) => `<ul class="ver-items">\n${items.map((t) => `      <li>${esc(t)}</li>`).join('\n')}\n    </ul>`;
   const vid = (v) => 'v' + v.replace(/\./g, '-');
   const [top, ...rest] = U;
@@ -127,6 +144,7 @@ ${s.items.map((it) => `      <article class="item" id="c-${it.f}">
     <div class="ver-head"><span class="ver-no">${esc(top.v)}</span><span class="ver-date">${esc(top.date)}</span><span class="stamp">최신</span></div>
     <h2 class="ver-title">${esc(top.title)}</h2>
     ${list(top.items)}
+    ${top.v === PR.v ? props : ''}
     ${top.v === C.v ? cmp : ''}
   </article>
   <section class="older" aria-labelledby="olderTitle">
@@ -134,6 +152,7 @@ ${s.items.map((it) => `      <article class="item" id="c-${it.f}">
 ${rest.map((u) => `    <details id="${vid(u.v)}">
       <summary><span class="ver-no">${esc(u.v)}</span><span class="ver-date">${esc(u.date)}</span><span class="t">${esc(u.title)}</span></summary>
       ${list(u.items)}
+      ${u.v === PR.v ? props : ''}
       ${u.v === C.v ? cmp : ''}
     </details>`).join('\n')}
   </section>`;
