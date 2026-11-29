@@ -9,12 +9,15 @@ var sel_ev: Array = []
 var recon_i := 0
 var area: Control
 var U := {}
+## 어디까지 했는지: q 추리 · recon 사건 재구성 · letter 마지막 편지 (이어 하기에 저장)
+var phase := "q"
 
 
-func setup(e: Dictionary, state: Dictionary) -> void:
+func setup(e: Dictionary, state: Dictionary, resume: Dictionary = {}) -> void:
 	ep = e
 	S = state
-	S.answers = []
+	if resume.is_empty():
+		S.answers = []
 	theme = Ui.theme
 	Ui.full(self)
 	var bg := TextureRect.new()
@@ -44,11 +47,26 @@ func setup(e: Dictionary, state: Dictionary) -> void:
 	area.offset_right = -30
 	area.offset_bottom = -26
 	add_child(area)
-	_show_question()
+	# 이어 하기: 끝낸 추리는 건너뛰고, 다 풀었으면 재구성 · 편지부터
+	var ph := str(resume.get("phase", "q"))
+	qi = 0
+	while qi < S.answers.size() and S.answers[qi].get("done", false) and qi < ep.questions.size():
+		qi += 1
+	if ph == "letter" and qi >= ep.questions.size():
+		_show_letter()
+	elif qi >= ep.questions.size():
+		_next_story()
+	else:
+		_show_question()
+
+
+func snapshot() -> Dictionary:
+	return {"phase": phase}
 
 
 func _process(dt: float) -> void:
-	S.t3 += dt
+	if Game.focused:
+		S.t3 += dt
 
 
 func _pool() -> Array:
@@ -57,6 +75,7 @@ func _pool() -> Array:
 
 # ───────────────────────────── 추리
 func _show_question() -> void:
+	phase = "q"
 	Ui.clear(area)
 	var Q: Dictionary = ep.questions[qi]
 	sel_opt = -1
@@ -216,6 +235,7 @@ func _submit() -> void:
 		U.fb.text = "[color=#a8322a][b]단서와 맞지 않는다.[/b][/color]  " + (Ui.bb(w) if w != null else "")
 		sel_opt = -1
 		_paint_opts()
+		Game.mark_run()
 		return
 	var good := 0
 	for x in sel_ev:
@@ -240,6 +260,7 @@ func _submit() -> void:
 	U.fb.text = "[b]맞다.[/b]  " + r + hint
 	U.submit.text = "다음 추리  ▸" if qi + 1 < ep.questions.size() else "사건 재구성  ▸"
 	_paint_opts()
+	Game.save_run()
 
 
 func _next() -> void:
@@ -247,7 +268,12 @@ func _next() -> void:
 	if qi < ep.questions.size():
 		_show_question()
 	else:
-		_show_story(ep.recon, "사건 재구성", "고인의 마지막 물건  ▸", _show_letter)
+		_next_story()
+
+
+func _next_story() -> void:
+	phase = "recon"
+	_show_story(ep.recon, "사건 재구성", "고인의 마지막 물건  ▸", _show_letter)
 
 
 # ───────────────────────────── 재구성 · 에필로그
@@ -273,7 +299,7 @@ func _show_story(lines: Array, title: String, last_label: String, done: Callable
 	cc.add_child(paper)
 	var step := func():
 		if recon_i < lines.size():
-			var l := Ui.label(lines[recon_i], 20, Ui.INK, Ui.serif, true)
+			var l := Ui.label(lines[recon_i], Game.ts(20), Ui.INK, Ui.serif, true)
 			l.custom_minimum_size = Vector2(680, 0)
 			l.modulate.a = 0.0
 			body.add_child(l)
@@ -289,6 +315,8 @@ func _show_story(lines: Array, title: String, last_label: String, done: Callable
 
 
 func _show_letter() -> void:
+	phase = "letter"
+	Game.save_run()
 	Ui.clear(area)
 	var d: Dictionary = ep.docs[ep.letter.doc]
 	var hb := Ui.hbox(36)
@@ -301,7 +329,7 @@ func _show_letter() -> void:
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var paper := Ui.panel(Ui.paper_box(false, 44))
 	paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var txt := Ui.label(d.body, 29, Ui.BLUE_INK, Ui.hand, true)
+	var txt := Ui.label(d.body, Game.ts(29), Ui.BLUE_INK, Ui.hand, true)
 	txt.add_theme_constant_override("line_spacing", 6)
 	paper.add_child(txt)
 	sc.add_child(paper)

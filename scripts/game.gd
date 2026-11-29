@@ -5,7 +5,7 @@ const RoomScript := preload("res://scripts/room.gd")
 const InspectScript := preload("res://scripts/inspect.gd")
 const BoardScript := preload("res://scripts/board.gd")
 const SAVE_PATH := "user://save.json"
-const VERSION := "1.4.4"
+const VERSION := "1.5.0"
 const CONTACT := "eunyool100208@gmail.com"
 
 var EPISODES: Array = []
@@ -15,9 +15,26 @@ var TERMS: Dictionary = {}
 var ep: Dictionary = {}
 var S: Dictionary = {}
 var save := {}
-const DEFAULT_SETTINGS := {"sens": 1.0, "volume": 0.8, "sfx": 1.0, "amb": 1.0, "fullscreen": false, "bright": 1.0, "fov": 62.0, "view_v": 2.0, "quality": "high", "bob": true, "calm": false, "breath": true, "invert": false, "pad": 1.0, "crouch_hold": true, "bg_mute": false, "autoupdate": true}
+const DEFAULT_SETTINGS := {"sens": 1.0, "volume": 0.8, "sfx": 1.0, "amb": 1.0, "fullscreen": false, "bright": 1.0, "fov": 62.0, "view_v": 2.0, "quality": "high", "bob": true, "calm": false, "breath": true, "invert": false, "pad": 1.0, "crouch_hold": true, "bg_mute": false, "autoupdate": true, "text": 1.0, "sub_t": 1.0, "sub_bg": false, "auto_pause": true, "pad_sens": 1.0}
 ## 기록 파일 · 백업 코드에서 읽은 값이 이 범위 · 보기를 벗어나면 기본값을 쓴다
-const SETTING_RANGE := {"sens": [0.3, 2.5], "volume": [0.0, 1.0], "sfx": [0.0, 1.0], "amb": [0.0, 1.0], "bright": [0.6, 1.6], "fov": [50.0, 90.0], "pad": [0.85, 1.2]}
+const SETTING_RANGE := {"sens": [0.3, 2.5], "volume": [0.0, 1.0], "sfx": [0.0, 1.0], "amb": [0.0, 1.0], "bright": [0.6, 1.6], "fov": [50.0, 90.0], "pad": [0.85, 1.2], "text": [1.0, 1.3], "sub_t": [1.0, 2.0], "pad_sens": [0.4, 2.0]}
+## 바꿀 수 있는 키: [동작, 이름, 기본 키]. 웹은 Ctrl+W가 탭을 닫으므로 숙이기를 C로
+const KEY_ACTIONS := [
+	["fwd", "앞으로", KEY_W], ["back", "뒤로", KEY_S], ["left", "왼쪽으로", KEY_A], ["right", "오른쪽으로", KEY_D],
+	["hand", "손", KEY_1], ["spray", "소독 분무기", KEY_2], ["scrub", "스크러버", KEY_3],
+	["use", "집어 보기 · 조사 · 보관", KEY_E], ["trash", "폐기", KEY_Q], ["drop", "내려놓기", KEY_X],
+	["flash", "손전등", KEY_F], ["inv", "보관함", KEY_I], ["crouch", "숙이기", KEY_CTRL],
+	["uv", "UV 라이트", KEY_U], ["hint", "단서 위치", KEY_H], ["front", "정면으로 보기", KEY_R]]
+## 늘 같이 쓰이는 두 번째 키 (다른 동작에 그 키를 붙이면 그 동작이 먼저다)
+const KEY_ALT := {"fwd": KEY_UP, "back": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "inv": KEY_TAB, "drop": KEY_BACKSPACE, "crouch": KEY_C}
+## 붙일 수 없는 키: 멈춤 · 전체 화면 · 창 전환
+const KEY_RESERVED := [KEY_ESCAPE, KEY_F11, KEY_META, KEY_ALT, KEY_PRINT]
+var keys := {}
+## 마지막으로 쓴 입력이 게임패드인지 (화면 안내를 패드 버튼 이름으로 바꾼다)
+var pad_mode := false
+var pad: Node = null
+## 창이 앞에 있는지: 뒤로 가 있는 동안에는 작업 시간을 세지 않는다
+var focused := true
 const SETTING_CHOICES := {"quality": ["low", "mid", "high"]}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var save_path := SAVE_PATH
@@ -78,6 +95,8 @@ func _ready() -> void:
 	_load_data()
 	_load_save()
 	_build_layers()
+	pad = load("res://scripts/pad.gd").new()
+	add_child(pad)
 	if test == "":
 		_apply_settings()
 		_clean_update_dir()
@@ -165,6 +184,20 @@ func _ready() -> void:
 			at.pause_test(test, ei)
 		elif args.has("--inputtest"):
 			at.input_test(test, ei)
+		elif args.has("--resumetest"):
+			at.resume_test(test, ei)
+		elif args.has("--keytest"):
+			at.key_test(test)
+		elif args.has("--padtest"):
+			at.pad_test(test, ei)
+		elif args.has("--archivetest"):
+			at.archive_test(test)
+		elif args.has("--rest2"):
+			at.rest2()
+		elif args.has("--overlap2"):
+			at.overlap2()
+		elif args.has("--focustest"):
+			at.focus_test(test, ei)
 		else:
 			at.run(test, ei, not args.has("--quick"))
 
@@ -200,9 +233,110 @@ func _load_save() -> void:
 		save = d
 	save.done = _clean_done(save.get("done", {}))
 	settings = _clean_settings(save.get("settings", {}))
+	keys = _clean_keys(save.get("keys", {}))
+	var run := _clean_run(save.get("run"))
+	if run.is_empty():
+		save.erase("run")
+	else:
+		save.run = run
 	for k in ["seen_notes", "terms_ok"]:
 		if save.has(k) and not (save[k] is String):
 			save.erase(k)
+
+
+# ───────────────────────────── 키
+func _default_keys() -> Dictionary:
+	var d := {}
+	for a in KEY_ACTIONS:
+		d[a[0]] = a[2]
+	if OS.has_feature("web"):
+		d.crouch = KEY_C
+	return d
+
+
+## 기록의 키: 아는 동작만, 붙일 수 있는 키만. 두 동작이 같은 키면 기본값으로
+func _clean_keys(k) -> Dictionary:
+	var out := _default_keys()
+	if not (k is Dictionary):
+		return out
+	for a in out:
+		var v = k.get(a)
+		if (v is int or v is float) and int(v) > 0 and int(v) < 0x2000000 and not int(v) in KEY_RESERVED:
+			out[a] = int(v)
+	var used := {}
+	for a in out:
+		if used.has(out[a]):
+			return _default_keys()
+		used[out[a]] = true
+	return out
+
+
+func _key_taken(c: int) -> bool:
+	for a in keys:
+		if int(keys[a]) == c:
+			return true
+	return false
+
+
+## 이 키 입력이 그 동작인지 (두 번째 키는 다른 동작에 붙어 있지 않을 때만)
+func key_is(event: InputEventKey, a: String) -> bool:
+	var c := int(event.physical_keycode)
+	if c == 0:
+		c = int(event.keycode)
+	if c == int(keys.get(a, -1)):
+		return true
+	return int(KEY_ALT.get(a, -1)) == c and not _key_taken(c)
+
+
+func key_held(a: String) -> bool:
+	if Input.is_physical_key_pressed(int(keys.get(a, 0))):
+		return true
+	var alt := int(KEY_ALT.get(a, -1))
+	return alt > 0 and not _key_taken(alt) and Input.is_physical_key_pressed(alt)
+
+
+static func code_name(c: int) -> String:
+	match c:
+		KEY_CTRL: return "Ctrl"
+		KEY_SHIFT: return "Shift"
+		KEY_SPACE: return "Space"
+		KEY_TAB: return "Tab"
+		KEY_ENTER: return "Enter"
+		KEY_BACKSPACE: return "Backspace"
+		KEY_CAPSLOCK: return "CapsLock"
+		KEY_UP: return "↑"
+		KEY_DOWN: return "↓"
+		KEY_LEFT: return "←"
+		KEY_RIGHT: return "→"
+	var s := OS.get_keycode_string(c)
+	return s if s != "" else "?"
+
+
+func key_name(a: String) -> String:
+	return code_name(int(keys.get(a, 0)))
+
+
+## 게임패드 버튼 이름 (Xbox 배치 기준)
+const PAD_NAMES := {"use": "A", "trash": "X", "drop": "B", "flash": "Y", "inv": "보기 버튼", "crouch": "L3", "hand": "LB · RB", "spray": "LB · RB", "scrub": "LB · RB", "uv": "Y", "hint": "X", "front": "R3", "tool": "RT"}
+
+
+## 화면에 적는 버튼 이름: 게임패드를 쓰는 중이면 패드 버튼으로
+func btn(a: String) -> String:
+	if pad_mode:
+		return str(PAD_NAMES.get(a, key_name(a)))
+	return key_name(a)
+
+
+## 이동 키 네 개를 한 줄로 (W A S D)
+func move_keys() -> String:
+	if pad_mode:
+		return "왼쪽 스틱"
+	return "%s %s %s %s" % [key_name("fwd"), key_name("left"), key_name("back"), key_name("right")]
+
+
+## 글자 크기 설정을 따른 글자 크기
+func ts(n: float) -> int:
+	return roundi(n * float(settings.get("text", 1.0)))
 
 
 func _bak_path() -> String:
@@ -221,6 +355,7 @@ static func _read_json(path: String):
 
 func write_save() -> void:
 	save.settings = settings
+	save.keys = keys
 	# 새 파일에 다 쓴 다음 바꿔 끼운다: 쓰는 도중에 꺼져도 앞 기록이 남는다
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -235,6 +370,141 @@ func write_save() -> void:
 
 static func _num(v, def: float) -> float:
 	return float(v) if (v is float or v is int) else def
+
+
+# ───────────────────────────── 하던 작업 (이어 하기)
+## 의뢰 하나를 하는 동안의 기록 save.run = {ep, stage, S, room | board}.
+## 단계가 바뀔 때, 멈출 때, 창을 벗어날 때, 나갈 때, 현장에서는 무언가 바뀌면 잠깐씩 저장한다
+const RUN_EVERY := 12.0
+var run_dirty := false
+var run_t := 0.0
+
+
+func run_info() -> Dictionary:
+	var r = save.get("run")
+	return r if r is Dictionary and not r.is_empty() else {}
+
+
+func _ep_by_id(id: String) -> Dictionary:
+	for E in EPISODES:
+		if E.id == id:
+			return E
+	return {}
+
+
+## 이어 할 작업의 위치를 한 줄로: "1단계 현장 정리"
+static func stage_name(s: String) -> String:
+	return {"room": "1단계 현장 정리", "inspect": "2단계 유품 조사", "board": "3단계 사건 재구성"}.get(s, "")
+
+
+func mark_run() -> void:
+	run_dirty = true
+
+
+func save_run() -> void:
+	if S.is_empty() or ep.is_empty():
+		return
+	var st := stage
+	if not st in ["room", "inspect", "board"]:
+		return
+	var r := {"v": 1, "ep": ep.id, "stage": st, "S": _run_state(S), "at": int(Time.get_unix_time_from_system())}
+	if st == "room" and world and world.has_method("snapshot"):
+		if world.exiting:
+			# 현관을 나서는 중: 다음은 유품 조사부터
+			r.stage = "inspect"
+		else:
+			r.room = world.snapshot()
+	elif st == "board" and board and board.has_method("snapshot"):
+		r.board = board.snapshot()
+	save.run = r
+	write_save()
+	run_dirty = false
+	run_t = 0.0
+
+
+func drop_run() -> void:
+	if save.has("run"):
+		save.erase("run")
+		write_save()
+
+
+## 저장할 진행 상황: 휴대폰 충전 중이었으면 다 켜진 것으로
+static func _run_state(s: Dictionary) -> Dictionary:
+	var out: Dictionary = s.duplicate(true)
+	var op: Dictionary = out.get("opened", {})
+	for k in op:
+		if op[k] is String:
+			op[k] = true
+	return out
+
+
+## 기록 파일의 하던 작업: 있는 장 · 물건 · 단서 이름만, 알맞은 형식만 남긴다. 틀리면 빈 사전
+func _clean_run(r) -> Dictionary:
+	if not (r is Dictionary) or not (r.get("ep") is String) or not (r.get("S") is Dictionary):
+		return {}
+	var E := _ep_by_id(r.ep)
+	var st := str(r.get("stage", ""))
+	if E.is_empty() or not st in ["room", "inspect", "board"]:
+		return {}
+	var s: Dictionary = r.S
+	var o := _new_state()
+	var item_ids := {}
+	for d in E.items:
+		item_ids[str(d.id)] = true
+	var stain_ids := {}
+	for d in E.room.stains:
+		stain_ids[str(d.id)] = true
+	if s.get("sorted") is Dictionary:
+		for k in s.sorted:
+			if item_ids.has(str(k)) and str(s.sorted[k]) in ["keep", "trash"]:
+				o.sorted[str(k)] = str(s.sorted[k])
+	for key in ["kept", "clues"]:
+		if s.get(key) is Array:
+			for x in s[key]:
+				var ok: bool = item_ids.has(str(x)) if key == "kept" else E.clues.has(str(x))
+				if ok and not o[key].has(str(x)):
+					o[key].append(str(x))
+	if s.get("err") is Dictionary:
+		for k in ["kept_trash", "lost_keep"]:
+			o.err[k] = int(clamp(_num(s.err.get(k), 0.0), 0.0, 999.0))
+	if s.get("stains") is Dictionary:
+		for k in s.stains:
+			if stain_ids.has(str(k)):
+				o.stains[str(k)] = 1
+	if s.get("spots") is Dictionary:
+		for k in s.spots:
+			if str(k).length() < 96:
+				o.spots[str(k)] = true
+	if s.get("opened") is Dictionary:
+		for k in s.opened:
+			if item_ids.has(str(k)):
+				o.opened[str(k)] = true
+	o.phone_unlocked = s.get("phone_unlocked", false) == true
+	if s.get("answers") is Array:
+		for i in min(s.answers.size(), E.questions.size()):
+			var a = s.answers[i]
+			if not (a is Dictionary):
+				break
+			var na := {"wrong": int(clamp(_num(a.get("wrong"), 0.0), 0.0, 9.0)), "ev": int(clamp(_num(a.get("ev"), 0.0), 0.0, 2.0)), "done": a.get("done", false) == true}
+			for k in 4:
+				if a.get("x%d" % k, false) == true:
+					na["x%d" % k] = true
+			o.answers.append(na)
+	o.choice = str(s.get("choice", "")) if str(s.get("choice", "")) in ["deliver", "burn"] else ""
+	o.clean_pct = clamp(_num(s.get("clean_pct"), 0.0), 0.0, 1.0)
+	for k in ["t1", "t2", "t3"]:
+		o[k] = clamp(_num(s.get(k), 0.0), 0.0, 360000.0)
+	if s.get("replay", false) == true:
+		o.replay = true
+	# 유품 조사 · 사건 재구성은 보관한 유품이 있어야 한다
+	if st != "room" and o.kept.is_empty():
+		return {}
+	var out := {"v": 1, "ep": str(r.ep), "stage": st, "S": o, "at": int(_num(r.get("at"), 0.0))}
+	if st == "room" and r.get("room") is Dictionary:
+		out.room = r.room
+	if st == "board" and r.get("board") is Dictionary:
+		out.board = {"phase": str(r.board.get("phase", "q")) if str(r.board.get("phase", "q")) in ["q", "recon", "letter"] else "q"}
+	return out
 
 
 ## 기록 파일 · 백업 코드의 설정: 아는 항목만, 알맞은 형식 · 범위로
@@ -275,7 +545,24 @@ func _clean_done(d) -> Dictionary:
 			continue
 		var g := str(r.get("grade", "C"))
 		var score := int(clamp(_num(r.get("score"), 0.0), 0.0, 100.0))
-		out[E.id] = {"grade": g if g in ["S", "A", "B", "C"] else "C", "score": score, "choice": "burn" if str(r.get("choice", "")) == "burn" else "deliver", "best": int(clamp(_num(r.get("best"), score), 0.0, 100.0))}
+		var choice := "burn" if str(r.get("choice", "")) == "burn" else "deliver"
+		var o := {"grade": g if g in ["S", "A", "B", "C"] else "C", "score": score, "choice": choice, "best": int(clamp(_num(r.get("best"), score), 0.0, 100.0))}
+		# 본 결말 (예전 기록은 마지막 선택만), 모은 단서 · 보관한 유품 (사건 재구성만 다시 할 때 쓴다)
+		var seen := [choice]
+		if r.get("seen") is Array:
+			for c in r.seen:
+				if str(c) in ["deliver", "burn"] and not seen.has(str(c)):
+					seen.append(str(c))
+		o.seen = seen
+		for key in ["clues", "kept"]:
+			if r.get(key) is Array:
+				var ids := []
+				for x in r[key]:
+					var ok: bool = E.clues.has(str(x)) if key == "clues" else E.items.any(func(d): return str(d.id) == str(x))
+					if ok and not ids.has(str(x)):
+						ids.append(str(x))
+				o[key] = ids
+		out[E.id] = o
 	return out
 
 
@@ -638,7 +925,7 @@ func show_title() -> void:
 	# 오른쪽 위: 그림이 붙은 메뉴 한 줄 (끝내기는 가는 줄로 떼어 둔다. 기록 지우기는 설정 → 기록에)
 	var nav := Ui.hbox(22)
 	Ui.pin(nav, 1, 0, -56, 30, -1, 1)
-	for m in [["설정", "settings", open_settings], ["조작법", "help", open_help], ["업데이트 노트", "notes", open_updates], ["만든 사람들", "credits", func(): fade(show_credits)]]:
+	for m in [["설정", "settings", open_settings], ["조작법", "help", open_help], ["기록 보관소", "archive", func(): open_archive(-1)], ["업데이트 노트", "notes", open_updates], ["다른 앱", "apps", open_apps], ["만든 사람들", "credits", func(): fade(show_credits)]]:
 		var nb := Ui.NavButton.new(m[0], m[1])
 		var cb: Callable = m[2]
 		nb.pressed.connect(func():
@@ -732,7 +1019,9 @@ func _case_tab(i: int) -> Button:
 	tv.add_child(Ui.label(E.place if open else "앞 장을 마치면 열린다", 13, Ui.INK_DIM if open else Color(Ui.INK, 0.36), Ui.sans))
 	h.add_child(Ui.expand(tv))
 	var st: Control
-	if done != null:
+	if run_info().get("ep", "") == E.id:
+		st = Ui.label("작업 중", 22, Ui.BLUE_INK, Ui.hand)
+	elif done != null:
 		st = Ui.RoundStamp.new(str(done.grade), 42.0)
 	elif open:
 		st = Ui.label("새 의뢰", 22, Color(Ui.RED, 0.85), Ui.hand)
@@ -807,7 +1096,18 @@ func _title_refresh() -> void:
 		v.add_child(Ui.gap(8))
 		v.add_child(Ui.rule(0.15))
 		var foot := Ui.hbox(18)
-		if done != null:
+		var run := run_info()
+		var mine: bool = run.get("ep", "") == E.id
+		var go: Button
+		if mine:
+			# 하던 작업: 어느 단계인지와 저장한 때를 적고 '이어 하기'를 먼저 둔다
+			var dv := Ui.vbox(2)
+			dv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			dv.add_child(Ui.label("하던 작업 · %s" % stage_name(run.stage), 17, Ui.INK, Ui.serif_b))
+			dv.add_child(Ui.label(_run_when(run), 15, Ui.INK_DIM, Ui.sans))
+			foot.add_child(Ui.expand(dv))
+			go = Ui.form_button("이어 하기  ▸", 18, resume_run)
+		elif done != null:
 			var st := Ui.RoundStamp.new(str(done.grade), 76.0)
 			st.rotation = deg_to_rad(-10)
 			foot.add_child(st)
@@ -816,15 +1116,26 @@ func _title_refresh() -> void:
 			dv.add_child(Ui.label("작업 완료 · 편지를 %s" % ("태웠다" if done.choice == "burn" else "전했다"), 17, Ui.INK, Ui.serif_b))
 			dv.add_child(Ui.label("최고 %d점" % int(done.get("best", done.get("score", 0))), 15, Ui.INK_DIM, Ui.sans))
 			foot.add_child(Ui.expand(dv))
+			go = Ui.form_button("다시 맡기  ▸", 18, func(): _guard_run(E, func(): show_brief(E)))
 		else:
 			var nl := Ui.label("아직 맡지 않은 의뢰다.", 16, Ui.INK_DIM, Ui.serif)
 			nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			foot.add_child(Ui.expand(nl))
-		var go := Ui.form_button("다시 맡기  ▸" if done != null else "이 의뢰 맡기  ▸", 18, func(): show_brief(E))
+			go = Ui.form_button("이 의뢰 맡기  ▸", 18, func(): _guard_run(E, func(): show_brief(E)))
 		go.custom_minimum_size = Vector2(170, 50)
 		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		foot.add_child(go)
 		v.add_child(foot)
+		# 아래 작은 줄: 처음부터 다시 · 사건 재구성만 · 기록 보관소
+		var more := Ui.hbox(26)
+		more.alignment = BoxContainer.ALIGNMENT_END
+		if mine:
+			more.add_child(Ui.button("처음부터 다시 맡기", 15, func(): _guard_run(E, func(): show_brief(E), true), Ui.sans, Ui.INK_DIM, Ui.RED))
+		if done != null:
+			more.add_child(Ui.button("사건 재구성만 다시 하기", 15, func(): _guard_run(E, func(): start_replay(E)), Ui.sans, Ui.INK_DIM, Ui.RED))
+			more.add_child(Ui.button("기록 보관소에서 읽기", 15, func(): open_archive(title_sel), Ui.sans, Ui.INK_DIM, Ui.RED))
+		if more.get_child_count() > 0:
+			v.add_child(more)
 	else:
 		v.add_child(Ui.label("봉인된 의뢰", 14, Ui.INK_DIM, Ui.spaced))
 		v.add_child(Ui.label("%d장 · ……" % int(E.no), 38, Ui.INK_DIM, Ui.serif_b))
@@ -934,6 +1245,32 @@ func _new_state() -> Dictionary:
 	return {"sorted": {}, "kept": [], "err": {"kept_trash": 0, "lost_keep": 0}, "clues": [], "stains": {}, "spots": {}, "opened": {}, "phone_unlocked": false, "answers": [], "choice": "", "clean_pct": 0.0, "t1": 0.0, "t2": 0.0, "t3": 0.0}
 
 
+## 저장된 작업이 있는데 다른 의뢰(또는 같은 의뢰를 처음부터)를 맡으면, 저장된 작업이 지워진다고 먼저 묻는다
+func _guard_run(E: Dictionary, cb: Callable, fresh := false) -> void:
+	var run := run_info()
+	if run.is_empty() or (run.ep == E.id and not fresh):
+		cb.call()
+		return
+	var R := _ep_by_id(run.ep)
+	var what := "%d장 「%s」 %s" % [int(R.get("no", 0)), R.get("title", ""), stage_name(run.stage)]
+	confirm("저장된 작업이 지워진다", "%s까지 해 둔 작업이 저장되어 있다. 새로 맡으면 그 작업은 사라진다." % what, ["그대로 둔다", "저장된 작업을 남겨 두고 돌아간다"], ["지우고 새로 맡는다", "저장된 작업을 지우고 이 의뢰를 시작한다"], true, func():
+		drop_run()
+		cb.call())
+
+
+## 저장한 때: "오늘 14:05 저장" / "11월 28일 저장"
+func _run_when(run: Dictionary) -> String:
+	var at := int(run.get("at", 0))
+	if at <= 0:
+		return "저장된 곳부터 이어서 한다"
+	var tz := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var d := Time.get_datetime_dict_from_unix_time(at + tz)
+	var now := Time.get_datetime_dict_from_unix_time(int(Time.get_unix_time_from_system()) + tz)
+	if d.year == now.year and d.month == now.month and d.day == now.day:
+		return "오늘 %02d:%02d에 저장했다" % [d.hour, d.minute]
+	return "%d월 %d일 %02d:%02d에 저장했다" % [d.month, d.day, d.hour, d.minute]
+
+
 # ───────────────────────────── 1단계
 func enter_room() -> void:
 	S = _new_state()
@@ -944,7 +1281,61 @@ func enter_room() -> void:
 		r.setup(ep, S, false)
 		stage = "room"
 		first_entry = true
+		save_run()
 		show_pause(true))
+
+
+## 저장해 둔 작업을 그 단계부터 다시 연다
+func resume_run() -> void:
+	var run := run_info()
+	var E := _ep_by_id(str(run.get("ep", "")))
+	if run.is_empty() or E.is_empty():
+		drop_run()
+		show_title()
+		return
+	ep = E
+	S = (run.S as Dictionary).duplicate(true)
+	Sfx.play("paper", 0.4)
+	fade(func():
+		_clear_texts()
+		match str(run.stage):
+			"room":
+				_new_screen()
+				var r := RoomScript.new()
+				_set_world(r)
+				r.setup(ep, S, false)
+				if run.get("room") is Dictionary:
+					r.restore(run.room)
+				stage = "room"
+				first_entry = false
+				show_pause(false, true)
+			"inspect":
+				_start_inspect()
+			_:
+				_start_board(run.get("board", {"phase": "q"}))
+		)
+
+
+## 끝낸 의뢰의 사건 재구성만 다시: 그때 모은 단서 · 유품으로 바로 3단계. 점수와 등급은 그대로 둔다
+func start_replay(E: Dictionary) -> void:
+	var d = save.done.get(E.id)
+	if d == null:
+		return
+	ep = E
+	S = _new_state()
+	S.replay = true
+	var clues: Array = d.get("clues", [])
+	if clues.is_empty():
+		clues = ep.clues.keys()
+	S.clues = clues.duplicate()
+	var kept: Array = d.get("kept", [])
+	if kept.is_empty():
+		for it in ep.items:
+			if it.kind != "trash":
+				kept.append(it.id)
+	S.kept = kept.duplicate()
+	Sfx.play("paper", 0.4)
+	fade(func(): _start_board({}))
 
 
 const BLUR_SHADER := "shader_type canvas_item;\nuniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;\nuniform float lod = 3.2;\nuniform float dim = 0.26;\nvoid fragment() {\n\tvec3 c = textureLod(screen_tex, SCREEN_UV, lod).rgb;\n\tfloat g = dot(c, vec3(0.299, 0.587, 0.114));\n\tc = mix(vec3(g), c, 0.5) * dim;\n\tCOLOR = vec4(c, 1.0);\n}"
@@ -1021,7 +1412,7 @@ func _pause_stat(box: VBoxContainer, what: String, value: String) -> void:
 
 
 ## 멈춤 화면: 클립보드에 끼운 작업 일지 한 장. 왼쪽은 진행 상황과 메뉴, 오른쪽은 조작 안내
-func show_pause(first := false) -> void:
+func show_pause(first := false, resumed := false) -> void:
 	paused = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1029,6 +1420,8 @@ func show_pause(first := false) -> void:
 	if world and world.has_method("release"):
 		world.release()
 	_room_overlays(false)
+	if not first and not resumed:
+		save_run()
 	Ui.clear(pause_root)
 	var bg := ColorRect.new()
 	Ui.full(bg)
@@ -1043,7 +1436,7 @@ func show_pause(first := false) -> void:
 	var head := Ui.hbox(0)
 	var hv := Ui.vbox(9)
 	hv.add_child(Ui.label("현장 작업 일지", 14, Ui.INK_DIM, Ui.spaced))
-	hv.add_child(Ui.label("현장 진입" if first else "잠시 멈춤", 38, Ui.INK, Ui.serif_b))
+	hv.add_child(Ui.label("현장 진입" if first else ("이어서 작업" if resumed else "잠시 멈춤"), 38, Ui.INK, Ui.serif_b))
 	head.add_child(Ui.expand(hv))
 	var where := Ui.label("%d장 · %s" % [int(ep.no), ep.place], 26, Ui.BLUE_INK, Ui.hand)
 	where.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -1067,11 +1460,11 @@ func show_pause(first := false) -> void:
 		_pause_stat(left, "유품 분류", "%d / %d" % [c.sorted, c.total])
 		_pause_stat(left, "찾은 단서", str(S.clues.size()))
 	left.add_child(Ui.gap(14))
-	var items := [["작업 시작" if first else "계속하기", "문을 열고 현장으로 들어간다" if first else "하던 작업으로 돌아간다", hide_pause]]
+	var items := [["작업 시작" if first else "계속하기", "문을 열고 현장으로 들어간다" if first else ("저장해 둔 곳에서 이어 간다" if resumed else "하던 작업으로 돌아간다"), hide_pause]]
 	if not first:
 		items.append(["보관함", "넣은 물건과 버린 물건을 살펴본다", open_inventory])
 		items.append(["설정", "화면 · 소리 · 조작을 바꾼다", open_settings])
-	items.append(["의뢰 목록으로 나가기", "이번 작업을 그만두고 처음 화면으로 나간다", quit_to_title])
+	items.append(["의뢰 목록으로 나가기", "작업을 저장하고 처음 화면으로 나간다. 나중에 이어 할 수 있다", quit_to_title])
 	for i in items.size():
 		left.add_child(_pause_row(i, items[i][0], items[i][1], items[i][2], i == items.size() - 1))
 	cols.add_child(left)
@@ -1081,7 +1474,10 @@ func show_pause(first := false) -> void:
 	right.custom_minimum_size = Vector2(450, 0)
 	right.add_child(Ui.label("조작 안내", 14, Ui.INK_DIM, Ui.spaced))
 	right.add_child(Ui.gap(4))
-	var rows := [[["W", "A", "S", "D"], "이동"], [["마우스"], "둘러보기"], [["1", "2", "3"], "손 · 소독 분무기 · 스크러버"], [["왼쪽 클릭 유지"], "도구 사용 · 스크러버는 누른 채 문지르기"], [["E"], "집어 보기 · 조사 · 보관함에 넣기"], [["Q"], "폐기"], [["X", "오른쪽 클릭"], "내려놓기"], [["F"], "손전등"], [["I", "Tab"], "보관함 열기"], [["C"] if OS.has_feature("web") else ["Ctrl"], "누르고 있는 동안 숙이기" if settings.get("crouch_hold", true) else "누를 때마다 숙이기 · 일어서기"]]
+	var crouch_txt := "누르고 있는 동안 숙이기" if settings.get("crouch_hold", true) else "누를 때마다 숙이기 · 일어서기"
+	var rows := [[[key_name("fwd"), key_name("left"), key_name("back"), key_name("right")], "이동"], [["마우스"], "둘러보기"], [[key_name("hand"), key_name("spray"), key_name("scrub")], "손 · 소독 분무기 · 스크러버"], [["왼쪽 클릭 유지"], "도구 사용 · 스크러버는 누른 채 문지르기"], [[key_name("use")], "집어 보기 · 조사 · 보관함에 넣기"], [[key_name("trash")], "폐기"], [[key_name("drop"), "오른쪽 클릭"], "내려놓기"], [[key_name("flash")], "손전등"], [[key_name("inv")], "보관함 열기"], [[key_name("crouch")], crouch_txt]]
+	if pad_mode:
+		rows = [[["왼쪽 스틱"], "이동"], [["오른쪽 스틱"], "둘러보기 · 문지르기"], [["LB", "RB"], "도구 바꾸기"], [["RT"], "도구 사용"], [["A"], "집어 보기 · 조사 · 보관함에 넣기"], [["X"], "폐기"], [["B"], "내려놓기"], [["Y"], "손전등"], [["보기 버튼"], "보관함 열기"], [["L3"], "숙이기 · 일어서기"]]
 	if touch:
 		rows = [[["왼쪽 화면 끌기"], "이동"], [["오른쪽 화면 끌기"], "둘러보기"], [["손", "분무기", "스크러버"], "도구 바꾸기"], [["집기 · 뿌리기"], "누르고 있으면 도구 사용"], [["보관", "폐기"], "들고 있는 물건 분류"], [["내려놓기"], "제자리에 두기"], [["손전등"], "손전등 켜고 끄기"], [["보관함"], "넣은 물건 보기 · 꺼내기"], [["숙이기"], "숙이기 · 일어서기"]]
 	for row in rows:
@@ -1103,9 +1499,9 @@ func show_pause(first := false) -> void:
 		right.add_child(Ui.DotRule.new())
 	cols.add_child(right)
 	v.add_child(cols)
-	if not touch:
+	if not touch or pad_mode:
 		v.add_child(Ui.gap(4))
-		v.add_child(Ui.label("Esc   " + ("작업 시작" if first else "계속하기"), 14, Ui.INK_DIM, Ui.sans))
+		v.add_child(Ui.label(("메뉴 버튼   " if pad_mode else "Esc   ") + ("작업 시작" if first else "계속하기"), 14, Ui.INK_DIM, Ui.sans))
 	paper.add_child(v)
 	var board := Ui.panel(Ui.board_box())
 	board.add_child(paper)
@@ -1130,9 +1526,12 @@ func hide_pause() -> void:
 				say("왼쪽 화면을 끌어 걷고, 오른쪽 화면을 끌어 둘러본다.", 4.6)
 				say("분무기로 얼룩에 소독약을 뿌리고, 스크러버로 문질러 닦는다.", 5.2)
 				say("물건은 집기 버튼으로 들고, 보관할지 버릴지 정한다.", 4.6)
+			elif int(ep.no) == 1 and pad_mode:
+				say("[LB · RB]로 소독 분무기를 들고 [RT]로 소독약을 뿌린 뒤, 스크러버로 바꿔 [RT]를 누른 채 오른쪽 스틱으로 문질러 닦는다.", 6.0)
+				say("물건은 [A]로 집어 보관할지 버릴지 정한다. 손전등은 [Y].", 4.6)
 			elif int(ep.no) == 1:
-				say("[2] 소독 분무기로 얼룩에 소독약을 뿌리고, [3] 스크러버로 문질러 닦는다.", 5.2)
-				say("물건은 [E]로 집어 보관할지 버릴지 정한다. 손전등은 [F].", 4.6)
+				say("[%s] 소독 분무기로 얼룩에 소독약을 뿌리고, [%s] 스크러버로 문질러 닦는다." % [key_name("spray"), key_name("scrub")], 5.2)
+				say("물건은 [%s]로 집어 보관할지 버릴지 정한다. 손전등은 [%s]." % [key_name("use"), key_name("flash")], 4.6)
 
 
 func capture_mouse() -> void:
@@ -1148,11 +1547,25 @@ func _notification(what: int) -> void:
 		ev.keycode = KEY_ESCAPE
 		ev.pressed = true
 		Input.parse_input_event(ev)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		focused = false
 		if settings.get("bg_mute", false) and not touch:
 			AudioServer.set_bus_mute(0, true)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_left_window()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		focused = true
 		AudioServer.set_bus_mute(0, Sfx.volume <= 0.001)
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_run()
+
+
+## 다른 창 · 다른 앱으로 갔다: 하던 작업을 저장하고, 현장이면 멈춤 화면을 띄운다
+func _left_window() -> void:
+	if testing and not OS.get_cmdline_user_args().has("--focustest"):
+		return
+	save_run()
+	if settings.get("auto_pause", true) and stage == "room" and not paused and not modal_open and world and not world.exiting:
+		show_pause(false)
 
 
 func _unpause() -> void:
@@ -1164,11 +1577,32 @@ func finish_room() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	fade(func():
 		_clear_texts()
-		var ins := InspectScript.new()
-		_set_world(ins)
-		stage = "inspect"
-		ins.setup(ep, S)
-		note("작업실", "보관함에 넣은 물건을 하나씩 돌려 보며 단서를 찾는다. 수상한 곳을 누르면 조사한다. 눈에 안 보이는 흔적은 UV 라이트로 비춰 본다."))
+		_start_inspect())
+
+
+func _start_inspect() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_new_screen()
+	var ins := InspectScript.new()
+	_set_world(ins)
+	stage = "inspect"
+	ins.setup(ep, S)
+	save_run()
+	note("작업실", "보관함에 넣은 물건을 하나씩 돌려 보며 단서를 찾는다. 수상한 곳을 누르면 조사한다. 눈에 안 보이는 흔적은 UV 라이트로 비춰 본다.")
+
+
+func _start_board(resume: Dictionary) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_clear_texts()
+	_set_world(null)
+	_new_screen()
+	stage = "board"
+	if board:
+		board.queue_free()
+	board = BoardScript.new()
+	ui.add_child(board)
+	board.setup(ep, S, resume)
+	save_run()
 
 
 # ───────────────────────────── 2·3단계
@@ -1180,14 +1614,7 @@ func go_board() -> void:
 		Sfx.play("error", 0.6)
 		return
 	var go := func():
-		fade(func():
-			_clear_texts()
-			_set_world(null)
-			_new_screen()
-			stage = "board"
-			board = BoardScript.new()
-			ui.add_child(board)
-			board.setup(ep, S))
+		fade(func(): _start_board({}))
 	var m: int = world.missing()
 	if m > 0:
 		confirm("아직 찾지 못한 단서가 %d개 있다." % m, "이대로 사건을 재구성할까?", ["더 조사한다", "작업실에서 유품을 더 살펴본다"], ["재구성한다", "지금까지 찾은 단서로 사건을 맞춰 본다"], false, go)
@@ -1196,7 +1623,8 @@ func go_board() -> void:
 
 
 func quit_to_title() -> void:
-	confirm("의뢰 목록으로 나갈까?", "지금 나가면 이번 작업은 남지 않는다. 이 의뢰는 다음에 처음부터 다시 해야 한다.", ["현장에 남는다", "나가지 않고 하던 작업을 그대로 이어 간다"], ["의뢰 목록으로 나간다", "이번 작업을 그만두고 처음 화면으로 나간다"], true, func():
+	confirm("의뢰 목록으로 나갈까?", "지금까지 한 작업은 저장된다. 처음 화면에서 이 의뢰를 고르고 '이어 하기'를 누르면 여기서부터 다시 한다.", ["현장에 남는다" if stage == "room" else "계속한다", "나가지 않고 하던 작업을 그대로 이어 간다"], ["의뢰 목록으로 나간다", "작업을 저장하고 처음 화면으로 나간다"], false, func():
+		save_run()
 		pause_root.visible = false
 		fade(func():
 			_clear_texts()
@@ -1229,10 +1657,21 @@ func _score() -> Dictionary:
 func finish_episode() -> void:
 	var r := _score()
 	var prev = save.done.get(ep.id)
-	var best: int = r.total
+	var seen := [S.choice]
 	if prev != null:
-		best = max(best, int(prev.get("best", prev.get("score", 0))))
-	save.done[ep.id] = {"grade": r.grade, "score": r.total, "choice": S.choice, "best": best}
+		for c in prev.get("seen", [prev.get("choice", "")]):
+			if str(c) in ["deliver", "burn"] and not seen.has(str(c)):
+				seen.append(str(c))
+	if S.get("replay", false) and prev != null:
+		# 사건 재구성만 다시 했다: 등급 · 점수는 그대로, 고른 결말만 남긴다
+		prev.choice = S.choice
+		prev.seen = seen
+	else:
+		var best: int = r.total
+		if prev != null:
+			best = max(best, int(prev.get("best", prev.get("score", 0))))
+		save.done[ep.id] = {"grade": r.grade, "score": r.total, "choice": S.choice, "best": best, "seen": seen, "clues": S.clues.duplicate(), "kept": S.kept.duplicate()}
+	save.erase("run")
 	write_save()
 	fade(func():
 		if board:
@@ -1260,7 +1699,7 @@ func _show_result(r: Dictionary) -> void:
 	hv.add_child(Ui.label("%d장 · %s" % [int(ep.no), ep.title], 30, Ui.INK, Ui.serif_b))
 	hv.add_child(Ui.label(ep.place, 17, Ui.INK_DIM, Ui.serif))
 	head.add_child(Ui.expand(hv))
-	var st := Ui.stamp(r.grade, 46)
+	var st := Ui.stamp(str(save.done.get(ep.id, {}).get("grade", r.grade)) if S.get("replay", false) else r.grade, 46)
 	st.rotation = deg_to_rad(-9)
 	head.add_child(st)
 	v.add_child(head)
@@ -1275,6 +1714,11 @@ func _show_result(r: Dictionary) -> void:
 		["사건 재구성", ("오답 %d번" % r.wrong if r.wrong > 0 else "오답 없음") + "  ·  결정적 근거 %d개" % r.ev],
 		["작업 시간", "%d분 %02d초" % [mm, ss]],
 		["점수", "%d점" % r.total]]
+	if S.get("replay", false):
+		var prev = save.done.get(ep.id, {})
+		rows = [
+			["사건 재구성", ("오답 %d번" % r.wrong if r.wrong > 0 else "오답 없음") + "  ·  결정적 근거 %d개" % r.ev],
+			["등급 · 점수", "처음 기록 그대로 (%s등급 · 최고 %d점)" % [prev.get("grade", "C"), int(prev.get("best", 0))]]]
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 40)
@@ -1357,24 +1801,35 @@ func _show_final() -> void:
 func say(text: String, dur := 0.0) -> void:
 	while say_q.size() > 2:
 		say_q.pop_front()
-	say_q.append([text, dur if dur > 0.0 else max(2.4, text.length() * 0.085)])
+	say_q.append([text, (dur if dur > 0.0 else max(2.4, text.length() * 0.085)) * float(settings.get("sub_t", 1.0))])
 
 
 func note(title: String, text: String) -> void:
 	note_t.text = title
 	note_d.text = text
-	note_timer = 3.4 + text.length() / 20.0
+	note_t.add_theme_font_size_override("font_size", ts(14))
+	note_d.add_theme_font_size_override("font_size", ts(19))
+	note_d.custom_minimum_size = Vector2(510.0 * min(1.2, float(settings.get("text", 1.0))), 0)
+	note_panel.custom_minimum_size = Vector2(560.0 * min(1.2, float(settings.get("text", 1.0))), 0)
+	note_panel.reset_size()
+	Ui.pin(note_panel, 0.5, 1, 0, -150, 0, -1)
+	note_timer = (3.4 + text.length() / 20.0) * float(settings.get("sub_t", 1.0))
 	create_tween().tween_property(note_panel, "modulate:a", 1.0, 0.2)
+
+
+## 자막 바탕: 진하게 고르면 글자 뒤를 더 어둡게
+func _sub_box() -> StyleBoxFlat:
+	return Ui.dark_box(0.86 if settings.get("sub_bg", false) else 0.55, 16, 0.0)
 
 
 func toast(text: String, clue := false) -> void:
 	var p := Ui.panel(Ui.dark_box(0.9, 14, 0.12))
-	var l := Ui.label(text, 16, Color("f1d6a8") if clue else Ui.TEXT, Ui.sans_b)
+	var l := Ui.label(text, ts(16), Color("f1d6a8") if clue else Ui.TEXT, Ui.sans_b)
 	p.add_child(l)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_box.add_child(p)
 	var tw := create_tween()
-	tw.tween_interval(2.6)
+	tw.tween_interval(2.6 * float(settings.get("sub_t", 1.0)))
 	tw.tween_property(p, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(p.queue_free)
 
@@ -1404,6 +1859,11 @@ func add_clue(id: String) -> void:
 
 func _process(dt: float) -> void:
 	_title_bg_tick()
+	# 하던 작업: 무언가 바뀌었으면 잠깐씩 저장한다
+	if run_dirty and stage in ["room", "inspect", "board"]:
+		run_t += dt
+		if run_t >= RUN_EVERY:
+			save_run()
 	if say_t > 0.0:
 		say_t -= dt
 		if say_t <= 0.0:
@@ -1411,8 +1871,11 @@ func _process(dt: float) -> void:
 	elif say_q.size() > 0 and not paused and (stage == "room" or stage == "inspect"):
 		var s: Array = say_q.pop_front()
 		say_label.text = s[0]
-		var tw: float = Ui.serif.get_string_size(s[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		say_label.custom_minimum_size = Vector2(min(tw + 8.0, 860.0), 0)
+		var fs := ts(20)
+		say_label.add_theme_font_size_override("font_size", fs)
+		say_panel.add_theme_stylebox_override("panel", _sub_box())
+		var tw: float = Ui.serif.get_string_size(s[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		say_label.custom_minimum_size = Vector2(min(tw + 8.0, 860.0 * fs / 20.0), 0)
 		say_panel.reset_size()
 		Ui.pin(say_panel, 0.5, 1, 0, -96, 0, -1)
 		say_t = s[1]
@@ -1427,6 +1890,10 @@ func _input(event: InputEvent) -> void:
 	if stage == "title" and (event is InputEventMouse or event is InputEventKey or event is InputEventScreenTouch or event is InputEventScreenDrag):
 		title_input_ms = Time.get_ticks_msec()
 	if event is InputEventKey and event.pressed and not event.echo:
+		if key_capture != "" and modal_open:
+			_key_captured(event)
+			get_viewport().set_input_as_handled()
+			return
 		if stage == "intro" and event.physical_keycode != KEY_F11:
 			_intro_end()
 			get_viewport().set_input_as_handled()
@@ -1472,7 +1939,11 @@ func _input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 					if _unlocked(title_sel):
-						show_brief(EPISODES[title_sel])
+						var E: Dictionary = EPISODES[title_sel]
+						if run_info().get("ep", "") == E.id:
+							resume_run()
+						else:
+							_guard_run(E, func(): show_brief(E))
 					get_viewport().set_input_as_handled()
 
 
@@ -1871,33 +2342,468 @@ func open_help(back: Callable = Callable()) -> void:
 	v.add_child(Ui.label("작업 안내서", 14, Ui.INK_DIM, Ui.spaced))
 	v.add_child(Ui.label("조작법", 30, Ui.INK, Ui.serif_b))
 	v.add_child(Ui.rule(0.6, 2))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 34)
-	grid.add_theme_constant_override("v_separation", 7)
 	var crouch_txt := "누르고 있는 동안 숙이기 (낮은 곳 얼룩 · 물건)" if settings.get("crouch_hold", true) else "누를 때마다 숙이기 · 일어서기 (낮은 곳 얼룩 · 물건)"
-	var keys := [["1단계 · 현장 정리", ""], ["W A S D / 마우스", "이동 / 둘러보기"], ["1 · 2 · 3, 휠", "손 · 소독 분무기 · 스크러버"], ["왼쪽 버튼 누르고 있기", "도구 사용. 소독약을 먼저 뿌려야 잘 닦인다"], ["E / Q / X", "집어 보기 · 보관 / 폐기 / 내려놓기"], ["E (서랍 · 문)", "열기 · 닫기"], ["F", "손전등"], ["I / Tab", "보관함 열기 · 넣거나 버린 물건 다시 꺼내기"], ["C" if OS.has_feature("web") else "Ctrl", crouch_txt], ["", ""], ["2단계 · 유품 조사", ""], ["끌기 / 휠", "돌려 보기 / 확대"], ["클릭", "수상한 곳 조사 · 뚜껑 열고 닫기"], ["U / H / R", "UV 라이트 / 단서 위치 / 정면"], ["", ""], ["3단계 · 사건 재구성", ""], ["쪽지 · 보기 선택", "답과 근거 단서(최대 2장)를 고른다"], ["", ""], ["Esc / F11", "멈춤 / 전체 화면"]]
+	var kb := [["1단계 · 현장 정리", ""], [move_keys() + " / 마우스", "이동 / 둘러보기"], ["%s · %s · %s, 휠" % [key_name("hand"), key_name("spray"), key_name("scrub")], "손 · 소독 분무기 · 스크러버"], ["왼쪽 버튼 누르고 있기", "도구 사용. 소독약을 먼저 뿌려야 잘 닦인다"], ["%s / %s / %s" % [key_name("use"), key_name("trash"), key_name("drop")], "집어 보기 · 보관 / 폐기 / 내려놓기"], ["%s (서랍 · 문)" % key_name("use"), "열기 · 닫기"], [key_name("flash"), "손전등"], [key_name("inv"), "보관함 열기 · 넣거나 버린 물건 다시 꺼내기"], [key_name("crouch"), crouch_txt], ["", ""], ["2단계 · 유품 조사", ""], ["끌기 / 휠", "돌려 보기 / 확대"], ["클릭", "수상한 곳 조사 · 뚜껑 열고 닫기"], ["%s / %s / %s" % [key_name("uv"), key_name("hint"), key_name("front")], "UV 라이트 / 단서 위치 / 정면"], ["", ""], ["3단계 · 사건 재구성", ""], ["쪽지 · 보기 선택", "답과 근거 단서(최대 2장)를 고른다"], ["", ""], ["Esc / F11", "멈춤 / 전체 화면"]]
 	if touch:
-		keys = [["1단계 · 현장 정리", ""], ["왼쪽 / 오른쪽 화면 끌기", "이동 / 둘러보기"], ["손 · 분무기 · 스크러버", "도구 바꾸기"], ["집기 · 뿌리기 · 문지르기", "누르고 있으면 도구 사용. 소독약을 먼저 뿌려야 잘 닦인다"], ["보관 / 폐기 / 내려놓기", "들고 있는 물건 분류"], ["집기 (서랍 · 문)", "열기 · 닫기"], ["손전등 · 멈춤", "오른쪽 · 왼쪽 위 버튼"], ["보관함", "넣거나 버린 물건 보기 · 다시 꺼내기 (왼쪽 위)"], ["숙이기", "눌러서 숙이기 · 일어서기 (왼쪽)"], ["", ""], ["2단계 · 유품 조사", ""], ["끌기 / 두 손가락", "돌려 보기 / 확대"], ["누르기", "수상한 곳 조사 · 뚜껑 열고 닫기"], ["UV · 단서 위치 · 정면", "화면 아래 버튼"], ["", ""], ["3단계 · 사건 재구성", ""], ["쪽지 · 보기 선택", "답과 근거 단서(최대 2장)를 고른다"]]
-	for kv in keys:
-		var head: bool = kv[1] == "" and kv[0] != ""
-		grid.add_child(Ui.label(kv[0], 18 if head else 16, Ui.INK, Ui.serif_b if head else Ui.sans_b))
-		grid.add_child(Ui.label(kv[1], 16, Ui.INK_DIM, Ui.sans))
-	v.add_child(grid)
+		kb = [["1단계 · 현장 정리", ""], ["왼쪽 / 오른쪽 화면 끌기", "이동 / 둘러보기"], ["손 · 분무기 · 스크러버", "도구 바꾸기"], ["집기 · 뿌리기 · 문지르기", "누르고 있으면 도구 사용. 소독약을 먼저 뿌려야 잘 닦인다"], ["보관 / 폐기 / 내려놓기", "들고 있는 물건 분류"], ["집기 (서랍 · 문)", "열기 · 닫기"], ["손전등 · 멈춤", "오른쪽 · 왼쪽 위 버튼"], ["보관함", "넣거나 버린 물건 보기 · 다시 꺼내기 (왼쪽 위)"], ["숙이기", "눌러서 숙이기 · 일어서기 (왼쪽)"], ["", ""], ["2단계 · 유품 조사", ""], ["끌기 / 두 손가락", "돌려 보기 / 확대"], ["누르기", "수상한 곳 조사 · 뚜껑 열고 닫기"], ["UV · 단서 위치 · 정면", "화면 아래 버튼"], ["", ""], ["3단계 · 사건 재구성", ""], ["쪽지 · 보기 선택", "답과 근거 단서(최대 2장)를 고른다"]]
+	var gp := [["게임패드 (Xbox 배치)", ""], ["왼쪽 스틱", "이동 · 메뉴에서는 화살표 움직이기"], ["오른쪽 스틱", "둘러보기 · 문지르기 · 유품 돌려 보기"], ["LB / RB", "도구 바꾸기"], ["RT 누르고 있기", "도구 사용"], ["A", "집어 보기 · 보관 · 열기 · 메뉴 누르기"], ["X / B", "폐기 / 내려놓기 · 뒤로"], ["Y", "손전등 · (유품 조사) UV 라이트"], ["보기 버튼", "보관함"], ["L3", "숙이기 · 일어서기"], ["LT / RT", "(유품 조사) 축소 / 확대"], ["X / R3", "(유품 조사) 단서 위치 / 정면"], ["메뉴 버튼", "멈춤"]]
+	var cols := Ui.hbox(40)
+	for list in ([kb, gp] if not touch else [kb]):
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 28)
+		grid.add_theme_constant_override("v_separation", 7)
+		grid.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		for kv in list:
+			var head: bool = kv[1] == "" and kv[0] != ""
+			grid.add_child(Ui.label(kv[0], 18 if head else 16, Ui.INK, Ui.serif_b if head else Ui.sans_b))
+			grid.add_child(Ui.label(kv[1], 16, Ui.INK_DIM, Ui.sans))
+		if cols.get_child_count() > 0:
+			cols.add_child(Ui.vrule(0.2))
+		cols.add_child(grid)
+	v.add_child(cols)
 	v.add_child(Ui.gap(4))
-	v.add_child(_buttons_row([["닫기", func(): close_modal()]]))
+	var row := Ui.hbox(30)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	if not touch:
+		row.add_child(Ui.ink_button("키 바꾸기", 19, func(): open_keys(func(): open_help(back))))
+	row.add_child(Ui.ink_button("닫기", 19, func(): close_modal()))
+	v.add_child(row)
 	p.add_child(v)
 	open_modal(p, back)
 
 
+# ───────────────────────────── 기록 보관소
+## 끝낸 의뢰의 의뢰서 · 사건 재구성 · 고인의 편지 · 결말 · 모은 단서를 다시 읽는다
+const ARCH_SECTIONS := [["brief", "의뢰서"], ["recon", "사건 재구성"], ["letter", "고인의 편지"], ["deliver", "편지를 전한 결말"], ["burn", "편지를 태운 결말"], ["clues", "모은 단서"]]
+var arch_i := -1
+var arch_sec := "recon"
+
+
+func open_archive(i := -1) -> void:
+	if i >= 0:
+		arch_i = i
+	if arch_i < 0 or not save.done.has(EPISODES[arch_i].id):
+		arch_i = -1
+		for k in EPISODES.size():
+			if save.done.has(EPISODES[k].id):
+				arch_i = k
+				break
+	Sfx.play("paper", 0.4)
+	var p := Ui.panel(Ui.paper_box(false, 40))
+	var v := Ui.vbox(10)
+	var head := Ui.hbox(0)
+	var hv := Ui.vbox(6)
+	hv.add_child(Ui.label("특수청소부의 기록", 14, Ui.INK_DIM, Ui.spaced))
+	hv.add_child(Ui.label("기록 보관소", 30, Ui.INK, Ui.serif_b))
+	head.add_child(Ui.expand(hv))
+	var nd := 0
+	for E in EPISODES:
+		if save.done.has(E.id):
+			nd += 1
+	var cnt := Ui.label("보관한 기록  %d / %d" % [nd, EPISODES.size()], 14, Ui.INK_DIM, Ui.sans)
+	cnt.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(cnt)
+	v.add_child(head)
+	v.add_child(Ui.rule(0.6, 2))
+	var cols := Ui.hbox(26)
+	# 왼쪽: 의뢰 목록과 읽을 거리
+	var left := Ui.vbox(0)
+	left.custom_minimum_size = Vector2(300, 0)
+	for k in EPISODES.size():
+		var E: Dictionary = EPISODES[k]
+		var d = save.done.get(E.id)
+		var idx := k
+		var row := _arch_row("%02d" % int(E.no), E.title if d != null else "아직 끝내지 않은 의뢰", (E.place if d != null else "끝내면 여기에 기록이 남는다"), k == arch_i, d != null, func():
+			arch_i = idx
+			open_archive())
+		left.add_child(row)
+	left.add_child(Ui.gap(16))
+	if arch_i >= 0:
+		var E: Dictionary = EPISODES[arch_i]
+		var d: Dictionary = save.done[E.id]
+		var seen: Array = d.get("seen", [d.get("choice", "deliver")])
+		left.add_child(Ui.label("읽을 거리", 13, Ui.INK_DIM, Ui.spaced))
+		left.add_child(Ui.gap(4))
+		for sec in ARCH_SECTIONS:
+			var locked: bool = sec[0] in ["deliver", "burn"] and not seen.has(sec[0])
+			var b := Ui.InkChoice.new(sec[1] + ("  · 아직 못 본 결말" if locked else ""))
+			b.set_on(arch_sec == sec[0])
+			b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			b.custom_minimum_size.y = 40
+			if locked:
+				b.modulate = Color(1, 1, 1, 0.55)
+			var key: String = sec[0]
+			b.pressed.connect(func():
+				if arch_sec != key:
+					arch_sec = key
+					open_archive())
+			left.add_child(b)
+	cols.add_child(left)
+	cols.add_child(Ui.vrule(0.2))
+	# 오른쪽: 읽는 칸
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(660, 560)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var body := Ui.vbox(14)
+	body.custom_minimum_size = Vector2(630, 0)
+	sc.add_child(body)
+	cols.add_child(sc)
+	v.add_child(cols)
+	if arch_i < 0:
+		var empty := Ui.label("아직 끝낸 의뢰가 없다. 의뢰를 하나 끝내면 그 이야기가 여기에 남는다.", ts(20), Ui.INK_DIM, Ui.serif, true)
+		empty.custom_minimum_size = Vector2(620, 0)
+		body.add_child(empty)
+	else:
+		_arch_body(body, EPISODES[arch_i])
+	v.add_child(_buttons_row([["닫기", func(): close_modal(), 21]]))
+	p.add_child(v)
+	open_modal(p)
+
+
+func _arch_row(no: String, title: String, sub: String, on: bool, open: bool, cb: Callable) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.disabled = not open
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if open else Control.CURSOR_ARROW
+	b.custom_minimum_size = Vector2(300, 58)
+	var mk := Ui.Marker.new()
+	Ui.full(mk)
+	mk.set_level(2 if on else 0)
+	b.add_child(mk)
+	var h := Ui.hbox(12)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Ui.full(h)
+	h.offset_left = 8
+	var n := Ui.label(no, 24, Ui.BLUE_INK if open else Color(Ui.INK, 0.3), Ui.hand)
+	n.custom_minimum_size = Vector2(36, 0)
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(n)
+	var tv := Ui.vbox(1)
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tv.add_child(Ui.label(title, 17, Ui.INK if open else Color(Ui.INK, 0.4), Ui.serif_b))
+	tv.add_child(Ui.label(sub, 12, Ui.INK_DIM if open else Color(Ui.INK, 0.35), Ui.sans))
+	h.add_child(Ui.expand(tv))
+	b.add_child(h)
+	mk.num_cx = 8.0 + 18.0
+	mk.x_from = 8.0 + 36.0 + 8.0
+	b.mouse_entered.connect(func():
+		if open and not on:
+			mk.set_level(1))
+	b.mouse_exited.connect(func(): mk.set_level(2 if on else 0))
+	b.pressed.connect(func():
+		Sfx.play("paper", 0.3)
+		cb.call())
+	return b
+
+
+func _arch_text(box: VBoxContainer, text: String, size := 20, font: Font = null, color := Ui.INK) -> void:
+	var l := Ui.label(text, ts(size), color, font if font else Ui.serif, true)
+	l.custom_minimum_size = Vector2(620, 0)
+	box.add_child(l)
+
+
+func _arch_body(box: VBoxContainer, E: Dictionary) -> void:
+	var d: Dictionary = save.done[E.id]
+	var title := ""
+	for sec in ARCH_SECTIONS:
+		if sec[0] == arch_sec:
+			title = sec[1]
+	box.add_child(Ui.label("%d장 · %s" % [int(E.no), E.title], 15, Ui.INK_DIM, Ui.sans))
+	box.add_child(Ui.label(title, 28, Ui.INK, Ui.serif_b))
+	match arch_sec:
+		"brief":
+			var B: Dictionary = E.brief
+			var grid := GridContainer.new()
+			grid.columns = 2
+			grid.add_theme_constant_override("h_separation", 22)
+			grid.add_theme_constant_override("v_separation", 9)
+			for kv in [["고인", B.deceased], ["직업", B.job], ["주소", B.address], ["발견 경위", B.found], ["경찰 소견", B.police], ["의뢰인", B.client]]:
+				grid.add_child(Ui.label(kv[0], 14, Ui.INK_DIM, Ui.sans))
+				var val := Ui.label(kv[1], ts(17), Ui.INK, Ui.serif, true)
+				val.custom_minimum_size = Vector2(500, 0)
+				grid.add_child(val)
+			box.add_child(grid)
+			_arch_text(box, B.note, 18, Ui.serif, Color("5a4f40"))
+		"recon":
+			for l in E.recon:
+				_arch_text(box, l)
+		"letter":
+			box.add_child(Ui.label("받는 사람 · %s" % E.letter.to, 15, Ui.INK_DIM, Ui.sans))
+			var doc: Dictionary = E.docs[E.letter.doc]
+			_arch_text(box, doc.body, 29, Ui.hand, Ui.BLUE_INK)
+		"deliver", "burn":
+			var seen: Array = d.get("seen", [d.get("choice", "deliver")])
+			if not seen.has(arch_sec):
+				_arch_text(box, "아직 보지 않은 결말이다. 이 의뢰의 사건 재구성을 다시 하면서 편지를 %s 이 결말을 읽을 수 있다." % ("전하면" if arch_sec == "deliver" else "태우면"), 18, Ui.serif, Ui.INK_DIM)
+				var go := Ui.form_button("사건 재구성만 다시 하기  ▸", 16, func():
+					close_modal(true)
+					_guard_run(E, func(): start_replay(E)))
+				go.custom_minimum_size = Vector2(240, 46)
+				go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				box.add_child(go)
+			else:
+				for l in E.endings[arch_sec]:
+					_arch_text(box, l)
+				box.add_child(Ui.rule(0.2))
+				_arch_text(box, E.outro, 18, Ui.serif, Color("5a4f40"))
+		"clues":
+			var ids: Array = d.get("clues", [])
+			var all := []
+			for k in E.clues:
+				if not E.clues[k].get("hint", false):
+					all.append(k)
+			if ids.is_empty():
+				box.add_child(Ui.label("이 기록에는 모은 단서가 적혀 있지 않다. 다시 맡아서 끝내면 그때 모은 단서가 남는다.", 15, Ui.INK_DIM, Ui.sans, true))
+				ids = all
+			else:
+				var got := ids.filter(func(x): return all.has(x)).size()
+				box.add_child(Ui.label("찾은 단서  %d / %d" % [got, all.size()], 15, Ui.INK_DIM, Ui.sans))
+			for id in ids:
+				if not E.clues.has(id):
+					continue
+				var c: Dictionary = E.clues[id]
+				box.add_child(Ui.label(c.t, ts(18), Ui.INK, Ui.serif_b, true))
+				var dl := Ui.label(c.d, ts(16), Color("4a4238"), Ui.serif, true)
+				dl.custom_minimum_size = Vector2(620, 0)
+				box.add_child(dl)
+
+
+# ───────────────────────────── 은율이의 다른 앱
+## 누르면 브라우저(웹 버전은 새 탭)에서 열린다. icon: assets/tex/apps 의 그 앱 아이콘
+const APPS := [
+	{"id": "lastroom", "name": "마지막 방", "about": "고인이 남긴 방을 치우고, 남겨진 물건으로 마지막 이야기를 듣는 1인칭 추리 게임", "url": "https://eunyool10.github.io/LastRoom/", "here": true},
+	{"id": "aihub", "name": "AI Hub", "about": "분야별로 정리한 AI 도구를 검색하고 비교하는 AI 도구 모음", "url": "https://eunyool10.github.io/AI-Hub-By-EunYool/"},
+	{"id": "calendar", "name": "창의경영고 학사 달력", "about": "시험, 학교 일정, 휴일을 한눈에 보는 창의경영고등학교 학사 달력", "url": "https://eunyool10.github.io/changui-academic-calendar/"},
+	{"id": "lostfound", "name": "창의경영고 분실물 센터", "about": "분실물 · 습득물을 사진과 함께 올리고, 주인과 주운 사람이 바로 채팅하는 앱", "url": "https://eunyool10.github.io/changui-lost-found/"},
+	{"id": "ktai", "name": "AI 충격 감지 경보", "about": "넘어지면 괜찮은지 먼저 묻고, 대답이 없으면 보호자에게 있는 곳을 문자로 알려 주는 안드로이드 앱", "url": "https://eunyool10.github.io/KTAIContest-Submission/"},
+	{"id": "fruitarcade", "name": "상큼 과일 아케이드 존", "about": "과일 메모리, 수박 게임, 과일 자르기… 오늘의 미션에 도전하는 과일 미니게임 모음", "url": "https://eunyool10.github.io/FruitArcade/"},
+	{"id": "logicmaze", "name": "논리 미궁: 대우의 열쇠", "about": "원래 명제의 대우를 골라 다섯 개의 방을 탈출하는 논리 퀴즈 게임", "url": "https://eunyool10.github.io/LogicMaze/"},
+	{"id": "diary", "name": "한 해 뒤의 나에게", "about": "오늘 적은 글을 1년 뒤 같은 날 다시 꺼내 읽는 일기", "url": "https://eunyool10.github.io/one-year-diary/"},
+	{"id": "links", "name": "은율이의 링크 모아보기", "about": "인스타그램, 디스코드, 깃허브 주소를 한곳에 모아 둔 페이지", "url": "https://eunyool10.github.io/link-collection/"},
+	{"id": "egggame", "name": "계란이의 모험", "about": "현대 · 고대 · 미래, 세 시대의 계란이가 엄마 품을 찾아 떠나는 선택형 텍스트 어드벤처", "url": "https://eunyool10.github.io/Egggame/", "ended": true}]
+
+
+func open_apps() -> void:
+	Sfx.play("paper", 0.4)
+	var p := Ui.panel(Ui.paper_box(false, 36))
+	var v := Ui.vbox(6)
+	v.add_child(Ui.label("만든 사람의 다른 작품", 14, Ui.INK_DIM, Ui.spaced))
+	v.add_child(Ui.label("은율이의 다른 앱", 30, Ui.INK, Ui.serif_b))
+	v.add_child(Ui.label("누르면 %s에서 열린다." % ("새 탭" if OS.has_feature("web") else "인터넷 창"), 15, Ui.INK_DIM, Ui.sans))
+	v.add_child(Ui.rule(0.6, 2))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(760, min(10 * 62.0, get_viewport().get_visible_rect().size.y - 250.0))
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := Ui.vbox(0)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i in APPS.size():
+		var row := _app_row(APPS[i])
+		(row.get_child(0) as Ui.Marker).last = i == APPS.size() - 1
+		list.add_child(row)
+	sc.add_child(list)
+	v.add_child(sc)
+	v.add_child(Ui.gap(4))
+	v.add_child(_buttons_row([["닫기", func(): close_modal(), 21]]))
+	p.add_child(v)
+	open_modal(p)
+
+
+func _app_row(a: Dictionary) -> Button:
+	var here: bool = a.get("here", false)
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_ARROW if here else Control.CURSOR_POINTING_HAND
+	b.custom_minimum_size = Vector2(740, 62)
+	b.set_meta("app", a.id)
+	var mk := Ui.Marker.new()
+	Ui.full(mk)
+	mk.num_cx = -100.0
+	mk.x_from = 84.0
+	b.add_child(mk)
+	var h := Ui.hbox(16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Ui.full(h)
+	h.offset_left = 10
+	h.offset_right = -12
+	var icon := TextureRect.new()
+	var tex = load("res://assets/tex/apps/%s.png" % a.id)
+	icon.texture = tex
+	icon.custom_minimum_size = Vector2(44, 44)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(icon)
+	var tv := Ui.vbox(1)
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var nr := Ui.hbox(10)
+	nr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nr.add_child(Ui.label(a.name, 19, Ui.INK, Ui.serif_b))
+	if a.get("ended", false) or here:
+		var tag := Ui.label("서비스 종료" if a.get("ended", false) else "지금 여기", 13, Ui.RED if here else Ui.INK_DIM, Ui.sans_b)
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		nr.add_child(tag)
+	tv.add_child(nr)
+	var ab := Ui.label(a.about, 14, Ui.INK_DIM, Ui.sans, true)
+	ab.custom_minimum_size = Vector2(560, 0)
+	tv.add_child(ab)
+	h.add_child(Ui.expand(tv))
+	if not here:
+		var go := Ui.label("↗", 22, Ui.INK_DIM, Ui.sans_b)
+		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(go)
+	b.add_child(h)
+	if not here:
+		b.mouse_entered.connect(func(): mk.set_level(1))
+		b.mouse_exited.connect(func(): mk.set_level(0))
+		var url: String = a.url
+		b.pressed.connect(func():
+			Sfx.play("ui", 0.5)
+			OS.shell_open(url))
+	return b
+
+
+# ───────────────────────────── 키 바꾸기
+## 키를 받는 중인 동작 (빈 글자면 받지 않는 중)
+var key_capture := ""
+var _keys_back: Callable = Callable()
+var _keys_msg := ""
+
+
+func open_keys(back: Callable = Callable()) -> void:
+	_keys_back = back if back.is_valid() else func(): open_settings()
+	var p := Ui.panel(Ui.paper_box(false, 40))
+	var v := Ui.vbox(10)
+	v.add_child(Ui.label("작업 안내서", 14, Ui.INK_DIM, Ui.spaced))
+	v.add_child(Ui.label("키 바꾸기", 30, Ui.INK, Ui.serif_b))
+	var sub := Ui.label("바꿀 동작의 키를 누른 다음, 새로 쓸 키를 누른다. 이미 다른 동작에 붙은 키를 고르면 두 동작의 키가 서로 바뀐다. Esc와 F11은 바꿀 수 없다.", 15, Ui.INK_DIM, Ui.sans, true)
+	sub.custom_minimum_size = Vector2(860, 0)
+	v.add_child(sub)
+	v.add_child(Ui.rule(0.6, 2))
+	var cols := Ui.hbox(40)
+	var groups := [["1단계 · 현장 정리", KEY_ACTIONS.slice(0, 8)], ["", KEY_ACTIONS.slice(8, 13)], ["2단계 · 유품 조사", KEY_ACTIONS.slice(13)]]
+	var left := Ui.vbox(0)
+	var right := Ui.vbox(0)
+	left.custom_minimum_size = Vector2(410, 0)
+	right.custom_minimum_size = Vector2(410, 0)
+	for gi in groups.size():
+		var box: VBoxContainer = left if gi == 0 else right
+		var g: Array = groups[gi]
+		if g[0] != "":
+			if box.get_child_count() > 0:
+				box.add_child(Ui.gap(14))
+			box.add_child(Ui.label(g[0], 17, Ui.INK, Ui.serif_b))
+			box.add_child(Ui.gap(4))
+		elif gi == 1:
+			box.add_child(Ui.label("1단계 · 현장 정리 (이어서)", 17, Ui.INK, Ui.serif_b))
+			box.add_child(Ui.gap(4))
+		for a in g[1]:
+			var r := Ui.hbox(12)
+			r.custom_minimum_size = Vector2(0, 50)
+			var nl := Ui.label(a[1], 17, Ui.INK, Ui.serif)
+			nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			r.add_child(Ui.expand(nl))
+			var alt := int(KEY_ALT.get(a[0], -1))
+			if alt > 0 and not _key_taken(alt):
+				var al := Ui.label("또는 " + code_name(alt), 14, Ui.INK_DIM, Ui.sans)
+				al.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				r.add_child(al)
+			var act: String = a[0]
+			var kb := Ui.form_button("누를 키 …" if key_capture == act else key_name(act), 16, func(): _key_start(act))
+			kb.custom_minimum_size = Vector2(132, 42)
+			kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			if key_capture == act:
+				kb.add_theme_color_override("font_color", Ui.RED)
+			kb.set_meta("action", act)
+			r.add_child(kb)
+			box.add_child(r)
+			box.add_child(Ui.DotRule.new())
+	cols.add_child(left)
+	cols.add_child(Ui.vrule(0.2))
+	cols.add_child(right)
+	v.add_child(cols)
+	var msg := Ui.label(_keys_msg, 15, Ui.RED, Ui.sans, true)
+	msg.custom_minimum_size = Vector2(860, 0)
+	v.add_child(msg)
+	var row := Ui.hbox(30)
+	row.add_child(Ui.button("기본 키로 되돌리기", 16, func():
+		keys = _default_keys()
+		key_capture = ""
+		_keys_msg = "모든 키를 처음 키로 되돌렸다."
+		write_save()
+		Sfx.play("paper", 0.4)
+		open_keys(_keys_back), Ui.sans, Ui.INK_DIM, Ui.RED))
+	row.add_child(Ui.expand(Control.new()))
+	row.add_child(Ui.ink_button("닫기", 21, func():
+		key_capture = ""
+		_keys_msg = ""
+		close_modal()))
+	v.add_child(row)
+	p.add_child(v)
+	open_modal(p, func():
+		key_capture = ""
+		_keys_msg = ""
+		if _keys_back.is_valid():
+			_keys_back.call())
+
+
+func _key_start(a: String) -> void:
+	Sfx.play("ui", 0.5)
+	key_capture = "" if key_capture == a else a
+	_keys_msg = ("'%s'에 쓸 키를 누른다. 그만두려면 Esc." % _key_title(a)) if key_capture != "" else ""
+	open_keys(_keys_back)
+
+
+func _key_title(a: String) -> String:
+	for k in KEY_ACTIONS:
+		if k[0] == a:
+			return k[1]
+	return a
+
+
+## 키를 받는 중에 누른 키: 붙이거나(다른 동작에 있던 키면 서로 바꾸기), Esc면 그만둔다
+func _key_captured(ev: InputEventKey) -> void:
+	var a := key_capture
+	var c := int(ev.physical_keycode)
+	if c == 0:
+		c = int(ev.keycode)
+	if c == KEY_ESCAPE:
+		key_capture = ""
+		_keys_msg = ""
+		open_keys(_keys_back)
+		return
+	if c == 0 or c in KEY_RESERVED:
+		_keys_msg = "%s 키는 쓸 수 없다. 다른 키를 누른다." % code_name(c)
+		Sfx.play("error", 0.5)
+		open_keys(_keys_back)
+		return
+	var old := int(keys[a])
+	_keys_msg = "'%s' → %s" % [_key_title(a), code_name(c)]
+	for b in keys:
+		if b != a and int(keys[b]) == c:
+			keys[b] = old
+			_keys_msg += "   ·   '%s'는 %s(으)로 바뀌었다." % [_key_title(b), code_name(old)]
+	keys[a] = c
+	key_capture = ""
+	write_save()
+	Sfx.play("paper", 0.4)
+	open_keys(_keys_back)
+
+
 # ───────────────────────────── 설정 (현장 장비 점검표)
-const SETTINGS_TABS := ["화면", "소리", "조작", "기록", "정보"]
+const SETTINGS_TABS := ["화면", "글자", "소리", "조작", "기록", "정보"]
 ## 쪽마다 아래 비고 칸에 손글씨로 적는 한마디
 const SETTINGS_TIPS := [
 	"화면이 끊기면 화질을 낮추고, 어지러우면 흔들림을 끄거나 시야를 넓힌다.",
+	"자막이 빨리 지나가면 머무는 시간을 늘리고, 배경이 밝아 안 읽히면 바탕을 진하게.",
 	"주변 소리를 줄이면 숨소리와 발소리가 또렷하게 들린다.",
-	"숙이기를 '한 번씩'으로 두면 Ctrl을 계속 누르고 있지 않아도 된다.",
-	"백업 코드는 메모장이나 메일에 붙여 두면 기기를 바꿔도 이어서 할 수 있다.",
+	"키가 손에 안 맞으면 '키 바꾸기'에서 바꾼다. 게임패드는 꽂으면 바로 된다.",
+	"하던 작업은 저절로 저장된다. 백업 코드는 메모장이나 메일에 붙여 둔다.",
 	"문제가 생기면 메일로 알려 주세요. 버전과 기기를 같이 적어 주면 빨리 고칠 수 있다."]
 const ONOFF := [["켬", true], ["끔", false]]
 var settings_tab := 0
@@ -1957,9 +2863,10 @@ func open_settings(tab := -1) -> void:
 	body.custom_minimum_size = Vector2(820, 6 * 61)
 	match settings_tab:
 		0: _settings_view(body)
-		1: _settings_sound(body)
-		2: _settings_control(body)
-		3: _settings_record(body)
+		1: _settings_text(body)
+		2: _settings_sound(body)
+		3: _settings_control(body)
+		4: _settings_record(body)
 		_: _settings_info(body)
 	# 남은 칸은 빈 줄로 (종이 양식처럼)
 	for i in max(0, 6 - _set_n):
@@ -1975,10 +2882,8 @@ func open_settings(tab := -1) -> void:
 	var tv := Ui.vbox(0)
 	tv.add_child(Ui.label("비고", 12, Ui.INK_DIM, Ui.spaced))
 	var text: String = SETTINGS_TIPS[settings_tab]
-	if settings_tab == 2 and touch:
+	if settings_tab == 3 and touch:
 		text = "버튼이 손가락에 비해 작으면 버튼 크기를 '크게'로 바꾼다."
-	elif settings_tab == 2 and OS.has_feature("web"):
-		text = text.replace("Ctrl", "C")
 	var tt := Ui.label(text, 25, Ui.BLUE_INK, Ui.hand, true)
 	tt.custom_minimum_size = Vector2(800, 0)
 	tv.add_child(tt)
@@ -1989,7 +2894,7 @@ func open_settings(tab := -1) -> void:
 	foot.add_child(Ui.button("기본값으로 되돌리기", 16, _settings_reset, Ui.sans, Ui.INK_DIM, Ui.RED))
 	foot.add_child(Ui.expand(Control.new()))
 	if not touch:
-		var kh := Ui.label("1 ~ 5  쪽 넘기기     Esc  닫기", 13, Ui.INK_DIM, Ui.sans)
+		var kh := Ui.label("1 ~ 6  쪽 넘기기     Esc  닫기", 13, Ui.INK_DIM, Ui.sans)
 		kh.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		foot.add_child(kh)
 	foot.add_child(Ui.ink_button("닫기", 22, func():
@@ -2002,7 +2907,7 @@ func open_settings(tab := -1) -> void:
 	open_modal(board)
 	modal_key_cb = func(ev: InputEventKey):
 		var k: int = ev.physical_keycode
-		if k >= KEY_1 and k <= KEY_5:
+		if k >= KEY_1 and k <= KEY_6:
 			_settings_go(k - KEY_1)
 		elif k == KEY_TAB:
 			_settings_go((settings_tab + 1) % SETTINGS_TABS.size())
@@ -2027,6 +2932,28 @@ func _settings_view(body: VBoxContainer) -> void:
 	_set_choice(body, "깜빡임 줄이기", "깜빡이는 전등 · 손전등을 고르게 켠다", "calm", ONOFF)
 
 
+func _settings_text(body: VBoxContainer) -> void:
+	_set_choice(body, "글자 크기", "자막 · 쪽지 · 현장 안내 · 문서 · 편지 글자", "text", [["보통", 1.0], ["크게", 1.15], ["아주 크게", 1.3]], func(_x): _text_sample())
+	_set_choice(body, "자막 머무는 시간", "혼잣말 · 쪽지 · 알림이 화면에 남아 있는 시간", "sub_t", [["보통", 1.0], ["길게", 1.5], ["아주 길게", 2.0]])
+	_set_choice(body, "자막 바탕", "뒤가 밝아서 글자가 잘 안 보이면 진하게", "sub_bg", [["옅게", false], ["진하게", true]], func(_x): _text_sample())
+	_set_action(body, "미리 보기", "지금 설정으로 자막을 한 줄 띄워 본다", "띄워 보기", _text_sample)
+
+
+## 설정에서 고른 글자 크기 · 바탕으로 자막을 잠깐 띄운다 (설정 창 위)
+func _text_sample() -> void:
+	var p := Ui.panel(_sub_box())
+	var l := Ui.label("(이 크기로 자막이 나온다.)", ts(20), Ui.TEXT, Ui.serif)
+	p.add_child(l)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal_root.add_child(p)
+	p.reset_size()
+	Ui.pin(p, 0.5, 1, 0, -40, 0, -1)
+	var tw := create_tween()
+	tw.tween_interval(1.6 * float(settings.get("sub_t", 1.0)))
+	tw.tween_property(p, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(p.queue_free)
+
+
 func _settings_sound(body: VBoxContainer) -> void:
 	var pct := func(x: float) -> String: return "%d%%" % roundi(x * 100.0)
 	_set_ruler(body, "전체 소리", "", "volume", 0.0, 1.0, 0.05, pct, func(x): Sfx.set_master(x))
@@ -2045,10 +2972,12 @@ func _settings_control(body: VBoxContainer) -> void:
 	if touch:
 		_set_choice(body, "버튼 크기", "현장 화면의 터치 버튼", "pad", [["작게", 0.85], ["보통", 1.0], ["크게", 1.2]])
 	else:
-		_set_choice(body, "숙이기 (%s)" % ("C" if OS.has_feature("web") else "Ctrl"), "누르고 있는 동안만 숙이거나, 누를 때마다 바꾼다", "crouch_hold", [["누르고 있기", true], ["한 번씩", false]], func(_x):
+		_set_choice(body, "숙이기 (%s)" % key_name("crouch"), "누르고 있는 동안만 숙이거나, 누를 때마다 바꾼다", "crouch_hold", [["누르고 있기", true], ["한 번씩", false]], func(_x):
 			if world and stage == "room":
 				world.crouch_toggle = false)
-	_set_action(body, "조작법", "키와 버튼을 한 장에 모아 본다", "조작법 보기", func(): open_help(func(): open_settings()))
+		_set_action(body, "키 바꾸기", "동작마다 쓸 키를 바꾼다. 게임패드는 꽂으면 바로 쓸 수 있다", "키 바꾸기", func(): open_keys())
+	_set_choice(body, "앱에서 나가면" if touch else "다른 창을 볼 때", "현장에서 하던 작업을 멈추고 저장한다", "auto_pause", [["멈춤", true], ["그대로", false]])
+	_set_action(body, "조작법", "키 · 게임패드 버튼을 한 장에 모아 본다", "조작법 보기", func(): open_help(func(): open_settings()))
 
 
 func _settings_record(body: VBoxContainer) -> void:
@@ -2057,7 +2986,7 @@ func _settings_record(body: VBoxContainer) -> void:
 		if save.done.has(E.id):
 			n += 1
 	_set_info(body, "끝낸 장", "기록은 %s에만 저장된다" % ("이 브라우저" if OS.has_feature("web") else "이 기기"), "%d / %d" % [n, EPISODES.size()])
-	_set_action(body, "백업 코드 만들기", "끝낸 장 · 등급 · 설정을 코드로 옮겨 둔다", "코드 만들기", _backup_show)
+	_set_action(body, "백업 코드 만들기", "끝낸 장 · 등급 · 설정 · 키를 코드로 옮겨 둔다", "코드 만들기", _backup_show)
 	var b := _set_action(body, "백업 코드로 되살리기", "보관해 둔 코드를 붙여 넣어 기록을 되살린다" if stage == "title" else "타이틀 화면의 설정에서 할 수 있다", "코드 넣기", _backup_paste)
 	b.disabled = stage != "title"
 	if not (OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios")):
@@ -2198,7 +3127,7 @@ const BACKUP_TAG := "LASTROOM1"
 
 
 func _backup_code() -> String:
-	var body := Marshalls.utf8_to_base64(JSON.stringify({"v": 1, "done": save.get("done", {}), "settings": settings}))
+	var body := Marshalls.utf8_to_base64(JSON.stringify({"v": 1, "done": save.get("done", {}), "settings": settings, "keys": keys}))
 	return "%s:%s:%s" % [BACKUP_TAG, body, body.sha256_text().substr(0, 8)]
 
 
@@ -2213,7 +3142,7 @@ func _backup_read(code: String) -> Dictionary:
 	var d = JSON.parse_string(Marshalls.base64_to_utf8(parts[1]))
 	if not (d is Dictionary) or not (d.get("done") is Dictionary):
 		return {}
-	return {"done": _clean_done(d.done), "settings": _clean_settings(d.get("settings", {}))}
+	return {"done": _clean_done(d.done), "settings": _clean_settings(d.get("settings", {})), "keys": _clean_keys(d.get("keys", {}))}
 
 
 func _code_field(text: String, editable: bool) -> LineEdit:
@@ -2259,7 +3188,7 @@ func _backup_show() -> void:
 	var pv := _backup_sheet("백업 코드", "코드를 복사했다. 메모장 · 메일 같은 곳에 붙여 넣어 보관해 두세요. 기기를 바꾸거나 기록이 지워졌을 때, 타이틀 화면의 설정 → 기록에서 되살릴 수 있다.")
 	var v: VBoxContainer = pv[1]
 	v.add_child(_code_field(code, false))
-	var note := Ui.label("복사가 안 됐다면 칸을 눌러 전부 고른 뒤 복사한다. 코드에는 끝낸 장 · 등급 · 설정만 들어 있다.", 14, Ui.INK_DIM, Ui.sans, true)
+	var note := Ui.label("복사가 안 됐다면 칸을 눌러 전부 고른 뒤 복사한다. 코드에는 끝낸 장 · 등급 · 설정 · 키만 들어 있다. 하던 작업은 들어 있지 않다.", 14, Ui.INK_DIM, Ui.sans, true)
 	note.custom_minimum_size = Vector2(600, 0)
 	v.add_child(note)
 	v.add_child(_buttons_row([["다시 복사", func():
@@ -2292,6 +3221,7 @@ func _backup_paste() -> void:
 func _backup_apply(d: Dictionary) -> void:
 	save.done = d.done
 	settings = d.settings
+	keys = d.get("keys", _default_keys())
 	write_save()
 	_apply_settings()
 	apply_view()
@@ -2571,9 +3501,9 @@ func open_doc(id: String) -> void:
 		v.add_child(line)
 	var body: Control
 	if style == "letter" or style == "hand":
-		body = Ui.rich(Ui.bb(d.body), 29, Ui.BLUE_INK, Ui.hand, Ui.hand)
+		body = Ui.rich(Ui.bb(d.body), ts(29), Ui.BLUE_INK, Ui.hand, Ui.hand)
 	else:
-		body = Ui.rich(Ui.bb(d.body), 18, Ui.INK, Ui.serif, Ui.serif_b)
+		body = Ui.rich(Ui.bb(d.body), ts(18), Ui.INK, Ui.serif, Ui.serif_b)
 	body.custom_minimum_size = Vector2(w, 0)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

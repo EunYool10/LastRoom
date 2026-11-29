@@ -130,7 +130,7 @@ func _set_uv(on: bool) -> void:
 			U.uvb.text = "UV 켜짐" if on else "UV 라이트"
 			_tool_style(U.uvb, on)
 		else:
-			U.uvb.text = "U   UV 켜짐" if on else "U   UV 라이트"
+			U.uvb.text = ("%s   UV 켜짐" if on else "%s   UV 라이트") % Game.key_name("uv")
 	if U.has("uvnote"):
 		U.uvnote.visible = on
 
@@ -330,6 +330,19 @@ func has_letter() -> bool:
 func refresh() -> void:
 	_refresh_list()
 	_refresh_notes()
+	Game.mark_run()
+
+
+## 게임패드 LB · RB: 보관함의 앞 · 다음 유품으로
+func cycle(dir: int) -> void:
+	var defs := _item_defs()
+	if defs.is_empty():
+		return
+	var i := 0
+	for k in defs.size():
+		if cur != null and defs[k].id == cur.def.id:
+			i = k
+	select(defs[wrapi(i + dir, 0, defs.size())].id)
 
 
 func _refresh_list() -> void:
@@ -386,8 +399,8 @@ func _refresh_notes() -> void:
 	for id in S.clues:
 		var c: Dictionary = ep.clues[id]
 		var hint: bool = c.get("hint", false)
-		var t := Ui.label(("· " if hint else "") + c.t, 17, Ui.BLUE_INK if hint else Ui.INK, Ui.serif_b, true)
-		var dd := Ui.label(c.d, 15, Ui.INK_DIM if hint else Color("4a4238"), Ui.serif, true)
+		var t := Ui.label(("· " if hint else "") + c.t, Game.ts(17), Ui.BLUE_INK if hint else Ui.INK, Ui.serif_b, true)
+		var dd := Ui.label(c.d, Game.ts(15), Ui.INK_DIM if hint else Color("4a4238"), Ui.serif, true)
 		U.notes.add_child(t)
 		U.notes.add_child(dd)
 		U.notes.add_child(Ui.gap(6))
@@ -605,10 +618,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				U.tip.position = event.position + Vector2(16, -30)
 			Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hover != null else Input.CURSOR_ARROW)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		match event.physical_keycode:
-			KEY_U: toggle_uv()
-			KEY_H: hint()
-			KEY_R: reset_view()
+		if Game.key_is(event, "uv"):
+			toggle_uv()
+		elif Game.key_is(event, "hint"):
+			hint()
+		elif Game.key_is(event, "front"):
+			reset_view()
 
 
 func _rotate(r: Vector2) -> void:
@@ -628,7 +643,8 @@ func reset_view() -> void:
 
 
 func _process(dt: float) -> void:
-	S.t2 += dt
+	if Game.focused:
+		S.t2 += dt
 	if drag == null and vel.length() > 0.0005:
 		_rotate(vel)
 		vel *= 0.9
@@ -761,10 +777,10 @@ func _build_ui() -> void:
 		for b in tb.get_children():
 			_tool_style(b, false)
 	else:
-		uvb = Ui.button("U   UV 라이트", 18, toggle_uv, Ui.sans_b)
+		uvb = Ui.button("%s   UV 라이트" % Game.key_name("uv"), 18, toggle_uv, Ui.sans_b)
 		tb.add_child(uvb)
-		tb.add_child(Ui.button("H   단서 위치", 18, hint, Ui.sans_b))
-		tb.add_child(Ui.button("R   정면으로", 18, reset_view, Ui.sans_b))
+		tb.add_child(Ui.button("%s   단서 위치" % Game.key_name("hint"), 18, hint, Ui.sans_b))
+		tb.add_child(Ui.button("%s   정면으로" % Game.key_name("front"), 18, reset_view, Ui.sans_b))
 	root.add_child(tb)
 	U.uvb = uvb
 	var uvnote := Ui.shadow(Ui.label("UV 라이트 켜짐 — 보랏빛으로 드러난 흔적을 " + ("눌러" if Game.touch else "클릭해") + " 조사한다", 16, Color("cdb8ff"), Ui.sans_b), 3)

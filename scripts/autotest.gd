@@ -2123,3 +2123,562 @@ func title_build_probe() -> void:
 			await get_tree().process_frame
 		await _wait(0.5)
 	get_tree().quit()
+
+
+# ───────────── 1.5.0: 이어 하기 · 키 바꾸기 · 게임패드 · 기록 보관소 · 자동 멈춤
+## 조건이 맞을 때까지 기다린다 (첫 화면은 그림자 · 재질을 처음 준비하느라 프레임이 아주 느릴 수 있다)
+func _until(cond: Callable, max_sec := 30.0) -> void:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call() and Time.get_ticks_msec() - t0 < max_sec * 1000.0:
+		await get_tree().process_frame
+	for i in 3:
+		await get_tree().process_frame
+
+
+func _fresh_save() -> void:
+	Game.save = {"done": {}, "terms_ok": str(Game.TERMS.get("version", ""))}
+	Game.keys = Game._default_keys()
+	Game.write_save()
+
+
+## 현장 → 저장 → 다시 읽기 → 이어 하기가 같은 상태로 열리는지, 2 · 3단계도 (--resumetest --ep=N)
+func resume_test(o: String, ei: int) -> void:
+	out = o
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(1.0)
+	_fresh_save()
+	var room = await _enter(ei)
+	var it = null
+	for x in room.items:
+		if not x.hidden and x.def.kind != "clue":
+			it = x
+			break
+	room.sort_item(it, it.def.kind != "trash")
+	var st = room.stains[0]
+	for i in st.dirt.size():
+		st.dirt[i] *= 0.4
+	st.update_progress()
+	var opened := -1
+	for i in room.envs.size():
+		if room.envs[i].def.has("anim"):
+			room.use_env(room.envs[i])
+			opened = i
+			break
+	await _wait(1.0)
+	room.player.position = Vector3(room.player.position.x + 0.3, 0, room.player.position.z)
+	room.yaw = 1.1
+	await _wait(0.2)
+	var before: Dictionary = room._counts()
+	var pos: Vector3 = room.player.position
+	var prog: float = st.progress
+	Game.save_run()
+	print("RESUME saved stage=", Game.save.run.stage, " size=", JSON.stringify(Game.save).length())
+	# 다시 읽기 (기록 파일에서)
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(Game.save_path))
+	print("RESUME file run keys=", (raw.get("run", {}) as Dictionary).keys(), " clean=", Game._clean_run(raw.get("run")).keys())
+	Game._load_save()
+	Game.show_title()
+	await _wait(1.0)
+	await _shot("title_run")
+	Game.resume_run()
+	await _until(func(): return Game.stage == "room" and Game.pause_root.visible)
+	await _shot("resume_pause")
+	Game.hide_pause()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await _wait(0.6)
+	room = Game.world
+	var after: Dictionary = room._counts()
+	var st2 = room.stains[0]
+	print("RESUME room counts before=", before.sorted, "/", before.total, " after=", after.sorted, "/", after.total, " pos_ok=", room.player.position.distance_to(pos) < 0.05, " yaw=", snappedf(room.yaw, 0.01), " stain ", snappedf(prog, 0.01), "->", snappedf(st2.progress, 0.01), " env_open=", room.envs[opened].used if opened >= 0 else "none", " item_gone=", room.items[room.items.find(room.items.filter(func(x): return x.def.id == it.def.id)[0])].state)
+	await _shot("resume_room")
+	# 현장 끝내기 → 유품 조사에서 저장 · 이어 하기
+	for x in room.items:
+		if x.state != "gone":
+			x.hidden = false
+			room.sort_item(x, x.def.kind != "trash")
+	for s in room.stains:
+		if not s.done:
+			for i in s.dirt.size():
+				s.dirt[i] = 0.0
+			if s.update_progress():
+				room._stain_done(s)
+	await _wait(0.5)
+	room.try_exit()
+	await _until(func(): return Game.stage == "inspect")
+	print("RESUME stage after exit=", Game.stage, " run.stage=", Game.save.run.stage)
+	var kept: int = Game.S.kept.size()
+	Game._load_save()
+	Game.show_title()
+	await _wait(0.8)
+	Game.resume_run()
+	await _until(func(): return Game.stage != "title")
+	await _wait(0.5)
+	print("RESUME inspect stage=", Game.stage, " kept ", kept, "->", Game.S.kept.size())
+	# 사건 재구성: 한 문제 풀고 저장 → 이어 하기에서 다음 문제부터
+	for k in Game.ep.clues:
+		Game.add_clue(k)
+	if Game.stage == "inspect" and not Game.world.has_letter():
+		Game.S.kept.append(Game.ep.letter.item)
+	Game.go_board()
+	await _wait(0.6)
+	if Game.modal_open:
+		var rows := Game.modal_root.find_children("*", "Button", true, false)
+		for b in rows:
+			if b.get_meta("label", "") == "재구성한다":
+				b.pressed.emit()
+	await _until(func(): return Game.stage == "board")
+	var bd = Game.board
+	bd.sel_opt = int(Game.ep.questions[0].answer)
+	bd._submit()
+	await _wait(0.3)
+	Game._load_save()
+	Game.show_title()
+	await _wait(0.8)
+	Game.resume_run()
+	await _until(func(): return Game.stage != "title")
+	await _wait(0.5)
+	print("RESUME board stage=", Game.stage, " qi=", Game.board.qi, " answers=", Game.S.answers.size())
+	await _shot("resume_board")
+	# 의뢰 목록으로 나가도 남는지
+	Game.quit_to_title()
+	var t_q := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t_q < 700:
+		await get_tree().process_frame
+	for b in Game.modal_root.find_children("*", "Button", true, false):
+		if b.get_meta("label", "") == "의뢰 목록으로 나간다" and not b.is_queued_for_deletion():
+			b.pressed.emit()
+	await _until(func(): return Game.stage == "title")
+	print("RESUME after quit run=", Game.run_info().get("stage", "none"), " stage=", Game.stage)
+	await _shot("title_after_quit")
+	get_tree().quit()
+
+
+## 키 바꾸기: 붙이기 · 서로 바꾸기 · 현장에서 그 키로 동작 (--keytest)
+func key_test(o: String) -> void:
+	out = o
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(1.0)
+	_fresh_save()
+	Game.open_settings(3)
+	await _wait(0.4)
+	await _shot("settings_control")
+	Game.open_keys()
+	await _wait(0.3)
+	Game._key_start("use")
+	await _wait(0.2)
+	await _shot("keys_capture")
+	await _key(KEY_G)
+	await _wait(0.2)
+	print("KEY use=", Game.key_name("use"), " modal=", Game.modal_open)
+	Game._key_start("trash")
+	await _key(KEY_G)
+	await _wait(0.2)
+	print("KEY swap use=", Game.key_name("use"), " trash=", Game.key_name("trash"))
+	Game._key_start("flash")
+	await _key(KEY_ESCAPE)
+	await _wait(0.2)
+	print("KEY esc keeps modal=", Game.modal_open, " flash=", Game.key_name("flash"), " capture='", Game.key_capture, "'")
+	await _shot("keys_after")
+	Game.close_modal(true)
+	Game._load_save()
+	print("KEY reloaded use=", Game.key_name("use"), " trash=", Game.key_name("trash"))
+	var room = await _enter(0)
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_G
+	print("KEY in room: G is use=", Game.key_is(e, "use"), " E is use=", Game.key_is(_kev(KEY_E), "use"), " up arrow fwd=", Game.key_is(_kev(KEY_UP), "fwd"))
+	room._update_prompt()
+	await _wait(0.4)
+	await _shot("room_keys")
+	Game.open_help()
+	await _wait(0.3)
+	await _shot("help")
+	Game.close_modal(true)
+	Game.keys = Game._default_keys()
+	Game.write_save()
+	get_tree().quit()
+
+
+func _kev(k: int) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	return e
+
+
+func _joy_btn(b: int) -> void:
+	for p in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = 0
+		e.button_index = b
+		e.pressed = p
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+
+func _joy_axis(a: int, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 0
+	e.axis = a
+	e.axis_value = v
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+
+
+## 게임패드: 처음 화면에서 화살표로 '다른 앱'을 눌러 열고, 현장에서 걷고 둘러보고 집기 (--padtest)
+func pad_test(o: String, ei: int) -> void:
+	out = o
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(1.2)
+	_fresh_save()
+	Game.show_title()
+	await _wait(0.8)
+	var target: Control = null
+	for nb in Game.screen.find_children("*", "Button", true, false):
+		if nb.text == "다른 앱":
+			target = nb
+	var goal: Vector2 = target.get_global_rect().get_center()
+	await _joy_btn(JOY_BUTTON_DPAD_DOWN)
+	print("PAD mode=", Game.pad_mode, " title_sel=", Game.title_sel)
+	# 왼쪽 스틱으로 화살표를 목표까지
+	for i in 240:
+		var d: Vector2 = goal - Game.pad.cursor
+		if d.length() < 6.0:
+			break
+		var v: Vector2 = d.normalized() * clampf(d.length() / 300.0, 0.3, 1.0)
+		await _joy_axis(JOY_AXIS_LEFT_X, v.x)
+		await _joy_axis(JOY_AXIS_LEFT_Y, v.y)
+		await get_tree().process_frame
+	await _joy_axis(JOY_AXIS_LEFT_X, 0.0)
+	await _joy_axis(JOY_AXIS_LEFT_Y, 0.0)
+	await _wait(0.2)
+	print("PAD cursor=", Game.pad.cursor.round(), " goal=", goal.round(), " arrow=", Game.pad.arrow.visible)
+	await _shot("pad_title")
+	await _joy_btn(JOY_BUTTON_A)
+	await _wait(0.4)
+	print("PAD apps modal open=", Game.modal_open)
+	await _shot("pad_apps")
+	await _joy_btn(JOY_BUTTON_B)
+	await _wait(0.3)
+	print("PAD B closes modal=", not Game.modal_open)
+	# 현장
+	var room = await _enter(ei)
+	Game.pad._set_pad(true)
+	var p0: Vector3 = room.player.position
+	var y0: float = room.yaw
+	await _joy_axis(JOY_AXIS_LEFT_Y, -1.0)
+	await _joy_axis(JOY_AXIS_RIGHT_X, 0.8)
+	await _wait(0.6)
+	await _joy_axis(JOY_AXIS_LEFT_Y, 0.0)
+	await _joy_axis(JOY_AXIS_RIGHT_X, 0.0)
+	await _wait(0.2)
+	print("PAD walked=", snappedf(room.player.position.distance_to(p0), 0.01), " turned=", snappedf(y0 - room.yaw, 0.01))
+	await _joy_btn(JOY_BUTTON_RIGHT_SHOULDER)
+	print("PAD RB tool=", room.tool)
+	await _joy_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await _wait(0.2)
+	print("PAD RT using=", room.using)
+	await _joy_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	await _wait(0.1)
+	await _joy_btn(JOY_BUTTON_LEFT_SHOULDER)
+	room._update_prompt()
+	await _shot("pad_room")
+	await _joy_btn(JOY_BUTTON_START)
+	await _wait(0.4)
+	print("PAD start pauses=", Game.pause_root.visible)
+	await _shot("pad_pause")
+	get_tree().quit()
+
+
+## 기록 보관소 · 다른 앱 · 글자 설정 화면 (--archivetest)
+func archive_test(o: String) -> void:
+	out = o
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(1.0)
+	_fresh_save()
+	var E: Dictionary = Game.EPISODES[0]
+	Game.save.done = Game._clean_done({E.id: {"grade": "A", "score": 81, "best": 81, "choice": "deliver", "clues": E.clues.keys().slice(0, 4)}})
+	Game.write_save()
+	Game.show_title()
+	await _wait(0.8)
+	Game._title_pick(0)
+	await _wait(0.3)
+	await _shot("title_done")
+	for sec in ["recon", "letter", "burn", "clues"]:
+		Game.arch_sec = sec
+		Game.open_archive(0)
+		await _wait(0.3)
+		await _shot("archive_" + sec)
+	Game.close_modal(true)
+	Game.open_apps()
+	await _wait(0.4)
+	await _shot("apps")
+	Game.close_modal(true)
+	Game.settings.text = 1.3
+	Game.settings.sub_bg = true
+	Game.open_settings(1)
+	await _wait(0.3)
+	Game._text_sample()
+	await _wait(0.3)
+	await _shot("settings_text")
+	Game.close_modal(true)
+	Game.settings.text = 1.0
+	Game.settings.sub_bg = false
+	# 사건 재구성만 다시 하기
+	Game.start_replay(E)
+	await _wait(1.4)
+	print("REPLAY stage=", Game.stage, " clues=", Game.S.clues.size(), " kept=", Game.S.kept.size(), " replay=", Game.S.get("replay", false))
+	await _shot("replay_board")
+	get_tree().quit()
+
+
+## 다른 창으로 가면 현장이 멈추고 저장되는지 (--focustest)
+func focus_test(o: String, ei: int) -> void:
+	out = o
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(1.0)
+	_fresh_save()
+	var room = await _enter(ei)
+	Game.save.erase("run")
+	Game._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _wait(0.4)
+	print("FOCUS paused=", Game.paused, " pause_visible=", Game.pause_root.visible, " run=", Game.run_info().get("stage", "none"), " focused=", Game.focused)
+	Game._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _shot("focus_pause")
+	get_tree().quit()
+
+
+## 겹침 전체 점검 (--overlap2): 가구끼리 · 유품과 가구 · 유품끼리 · 벽 설비와 가구 · 가구와 벽
+func _solid_boxes(root: Node3D) -> Array:
+	var out := []
+	var nodes: Array = root.find_children("*", "Node3D", true, false)
+	nodes.append(root)
+	for n in nodes:
+		if not n.has_meta("solids"):
+			continue
+		for s in n.get_meta("solids"):
+			out.append([(n as Node3D).global_transform * (s[0] as Transform3D), (s[1] as Vector3) * 0.5])
+	return out
+
+
+func _mesh_box(root: Node3D, shrink := 0.0) -> Array:
+	var a := AABB()
+	var first := true
+	var inv := root.global_transform.affine_inverse()
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		if m.has_meta("uv_only") or not m.visible:
+			continue
+		var b: AABB = (inv * m.global_transform) * m.get_aabb()
+		a = b if first else a.merge(b)
+		first = false
+	if first:
+		return []
+	var he := (a.size * 0.5 - Vector3.ONE * shrink).max(Vector3.ONE * 0.001)
+	return [root.global_transform * Transform3D(Basis(), a.get_center()), he]
+
+
+func overlap2() -> void:
+	await _wait(0.5)
+	var total := 0
+	for ep in Game.EPISODES:
+		var RS: GDScript = load("res://scripts/room.gd")
+		var room = RS.new()
+		add_child(room)
+		room.setup(ep, Game._new_state(), true)
+		await get_tree().process_frame
+		var W: float = room.W
+		var D: float = room.D
+		var furn := []
+		for c in room.get_children():
+			if c is Node3D and c.has_meta("furn"):
+				var boxes := _solid_boxes(c)
+				if boxes.size() > 0:
+					furn.append([str(c.get_meta("furn")), boxes, c])
+		var issues := []
+		# 가구끼리 (부품 상자)
+		for i in furn.size():
+			for j in range(i + 1, furn.size()):
+				var best := 0.0
+				for a in furn[i][1]:
+					for b in furn[j][1]:
+						best = maxf(best, _obb_depth(a[0], a[1], b[0], b[1]))
+				if best > 0.008:
+					issues.append("FURN %s x %s %.3f" % [furn[i][0], furn[j][0], best])
+		# 가구와 벽 (창 · 문은 벽 구멍에 들어가 있으므로 뺀다)
+		for f in furn:
+			# 창 · 문 자물쇠는 벽 구멍에, 연탄 난로 연통은 벽을 뚫고 나간다
+			if f[0] in ["window", "doorlock", "stove"]:
+				continue
+			var ox := 0.0
+			var oz := 0.0
+			for b in f[1]:
+				var xf: Transform3D = b[0]
+				var he: Vector3 = b[1]
+				for sx in [-1, 1]:
+					for sy in [-1, 1]:
+						for sz in [-1, 1]:
+							var p: Vector3 = xf * Vector3(he.x * sx, he.y * sy, he.z * sz)
+							if absf(p.x) - W / 2.0 > absf(ox):
+								ox = signf(p.x) * (absf(p.x) - W / 2.0)
+							if absf(p.z) - D / 2.0 > absf(oz):
+								oz = signf(p.z) * (absf(p.z) - D / 2.0)
+			if maxf(absf(ox), absf(oz)) > 0.006:
+				issues.append("WALL %s pokes x=%.3f z=%.3f" % [f[0], ox, oz])
+		# 유품: 가구 · 다른 유품과
+		var its := []
+		for it in room.items:
+			if it.hidden:
+				continue
+			var bx := _mesh_box(it.root, 0.004)
+			if bx.is_empty():
+				continue
+			# 바닥에 닿는 아랫면은 1.2cm 띄워서 본다 (놓인 면과 맞닿는 것은 겹침이 아니다)
+			var xf: Transform3D = bx[0]
+			var he: Vector3 = bx[1]
+			xf.origin.y += 0.006
+			he.y = maxf(0.001, he.y - 0.006)
+			its.append([it.def.id, xf, he])
+		for a in its:
+			for f in furn:
+				# 이불 · 요처럼 물렁한 면은 상자가 실제 면보다 커서 따로 (--rest2: 보이는 면) 본다
+				if f[0] in ["bed", "futons"]:
+					continue
+				var best := 0.0
+				var bb = null
+				for b in f[1]:
+					var dd := _obb_depth(a[1], a[2], b[0], b[1])
+					if dd > best:
+						best = dd
+						bb = b
+				if best > 0.01:
+					issues.append("ITEM %s in %s %.3f  item c=%s he=%s | part c=%s he=%s" % [a[0], f[0], best, (a[1] as Transform3D).origin.snapped(Vector3.ONE * 0.001), (a[2] as Vector3).snapped(Vector3.ONE * 0.001), (bb[0] as Transform3D).origin.snapped(Vector3.ONE * 0.001), (bb[1] as Vector3).snapped(Vector3.ONE * 0.001)])
+		for i in its.size():
+			for j in range(i + 1, its.size()):
+				var d := _obb_depth(its[i][1], its[i][2], its[j][1], its[j][2])
+				if d > 0.01:
+					issues.append("ITEM %s x %s %.3f" % [its[i][0], its[j][0], d])
+		# 벽 · 천장 설비 (콘센트 · 스위치 · 감지기 · 조명)
+		for c in room.get_children():
+			if not (c is Node3D) or c.get_child_count() == 0:
+				continue
+			var nm := str(c.get_meta("fixture", ""))
+			if nm == "":
+				continue
+			var bx := _mesh_box(c, 0.002)
+			if bx.is_empty():
+				continue
+			for f in furn:
+				var best := 0.0
+				for b in f[1]:
+					best = maxf(best, _obb_depth(bx[0], bx[1], b[0], b[1]))
+				if best > 0.004:
+					issues.append("FIX %s x %s %.3f at %s" % [nm, f[0], best, (bx[0] as Transform3D).origin.snapped(Vector3.ONE * 0.01)])
+		print("OV2 ep", int(ep.no), " n=", issues.size())
+		for s in issues:
+			print("   ", s)
+		total += issues.size()
+		room.queue_free()
+		await get_tree().process_frame
+	print("OV2 total=", total)
+	get_tree().quit()
+
+
+## 유품이 놓인 실제 표면 (보이는 면의 삼각형)과의 틈 (--rest2): 음수면 파묻힘, 양수면 뜸
+func _tri_cache(room) -> Array:
+	var tris := []
+	for c in room.get_children():
+		if not (c is Node3D) or not c.has_meta("furn"):
+			continue
+		for m in c.find_children("*", "MeshInstance3D", true, false):
+			var mesh: Mesh = m.mesh
+			if mesh == null or not m.visible:
+				continue
+			var xf: Transform3D = m.global_transform
+			for si in mesh.get_surface_count():
+				var arr := mesh.surface_get_arrays(si)
+				var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var I = arr[Mesh.ARRAY_INDEX]
+				var n: int = I.size() if I != null and I.size() > 0 else V.size()
+				for k in range(0, n, 3):
+					var a: Vector3 = xf * V[I[k] if I != null and I.size() > 0 else k]
+					var b: Vector3 = xf * V[I[k + 1] if I != null and I.size() > 0 else k + 1]
+					var cc: Vector3 = xf * V[I[k + 2] if I != null and I.size() > 0 else k + 2]
+					tris.append([a, b, cc, str(c.get_meta("furn"))])
+	return tris
+
+
+func _top_at(tris: Array, x: float, z: float, below: float) -> Array:
+	var best := -1.0
+	var who := ""
+	var p := Vector2(x, z)
+	for t in tris:
+		var a: Vector3 = t[0]
+		var b: Vector3 = t[1]
+		var c: Vector3 = t[2]
+		if minf(a.y, minf(b.y, c.y)) > below:
+			continue
+		var A := Vector2(a.x, a.z)
+		var B := Vector2(b.x, b.z)
+		var C := Vector2(c.x, c.z)
+		var den := (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y)
+		if absf(den) < 1e-10:
+			continue
+		var l1 := ((B.y - C.y) * (p.x - C.x) + (C.x - B.x) * (p.y - C.y)) / den
+		var l2 := ((C.y - A.y) * (p.x - C.x) + (A.x - C.x) * (p.y - C.y)) / den
+		var l3 := 1.0 - l1 - l2
+		if l1 < 0.0 or l2 < 0.0 or l3 < 0.0:
+			continue
+		var y := l1 * a.y + l2 * b.y + l3 * c.y
+		if y <= below and y > best:
+			best = y
+			who = t[3]
+	return [best, who]
+
+
+func rest2() -> void:
+	await _wait(0.5)
+	for ep in Game.EPISODES:
+		var RS: GDScript = load("res://scripts/room.gd")
+		var room = RS.new()
+		add_child(room)
+		room.setup(ep, Game._new_state(), true)
+		await get_tree().process_frame
+		var tris := _tri_cache(room)
+		if OS.get_cmdline_user_args().has("--bedmap") and int(ep.no) == 5:
+			for zi in 19:
+				var z := -1.5 + zi * 0.1
+				var row := "z=%.1f " % z
+				for xi in 9:
+					var x := 0.75 + xi * 0.1
+					row += "%.3f " % _top_at(tris, x, z, 1.0)[0]
+				print("MAP ", row)
+		var out := []
+		for it in room.items:
+			if it.hidden:
+				continue
+			var bx := _mesh_box(it.root)
+			if bx.is_empty():
+				continue
+			var xf: Transform3D = bx[0]
+			var he: Vector3 = bx[1]
+			var bottom: float = xf.origin.y - he.y
+			# 가운데와 네 귀퉁이 아래의 가장 높은 표면 (물건 밑면 위 6cm까지 본다)
+			var worst := 99.0
+			var hi := -1.0
+			var who := ""
+			for o in [Vector3.ZERO, Vector3(he.x, 0, he.z) * 0.8, Vector3(-he.x, 0, he.z) * 0.8, Vector3(he.x, 0, -he.z) * 0.8, Vector3(-he.x, 0, -he.z) * 0.8]:
+				var q: Vector3 = xf * (o - Vector3(0, 0, 0))
+				var r := _top_at(tris, q.x, q.z, bottom + 0.06)
+				if r[0] > hi:
+					hi = r[0]
+					who = r[1]
+			if hi < 0.0:
+				continue
+			var gap := bottom - hi
+			if gap < -0.008 or gap > 0.015:
+				out.append("%s on %s gap=%.3f (bottom %.3f top %.3f)" % [it.def.id, who, gap, bottom, hi])
+		print("REST2 ep", int(ep.no), " ", out.size())
+		for s in out:
+			print("   ", s)
+		room.queue_free()
+		await get_tree().process_frame
+	get_tree().quit()

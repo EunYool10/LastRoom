@@ -286,12 +286,14 @@ static func _bottle(p: Dictionary) -> Dictionary:
 # ───────────────────────────── 쓰레기봉투 · 종이 뭉치
 static func _bag(p: Dictionary) -> Dictionary:
 	var g := node(null)
-	var m := mat(int(p.get("color", 0x121315)), 0.28, 0.05, {"metallic_specular": 0.7})
+	var col := int(p.get("color", 0x121315))
+	# 얇은 비닐: 반들거림은 줄이고 결을 살린다
+	var m := mat(col, 0.42, 0.0, {"metallic_specular": 0.55})
 	var s := SphereMesh.new()
 	s.radius = 0.24
 	s.height = 0.48
-	s.radial_segments = 34
-	s.rings = 22
+	s.radial_segments = 40
+	s.rings = 26
 	var bm := deformed(s, func(v):
 		var a: float = atan2(v.x, v.z)
 		var y01: float = (v.y + 0.24) / 0.48
@@ -299,8 +301,13 @@ static func _bag(p: Dictionary) -> Dictionary:
 		var pinch: float = 1.0 - pow(y01, 3.2) * 0.72
 		var lump: float = sin(a * 3.0 + y01 * 4.0 + 0.7) * 0.085 + sin(a * 5.0 - y01 * 7.0) * 0.05 + sin(y01 * 11.0 + a) * 0.03
 		var crease: float = -pow(absf(sin(a * 7.0 + y01 * 3.0)), 18.0) * 0.055 * (1.0 - y01 * 0.4)
-		var k: float = 1.0 + fold * 2.0 + lump * (1.0 - y01 * 0.7) + crease
-		return Vector3(v.x * k * pinch, (v.y + 0.0) * 0.82 + 0.2 + maxf(0.0, y01 - 0.82) * 0.04, v.z * k * pinch))
+		# 묶은 목 쪽으로 모이는 잔주름
+		var gather: float = -pow(absf(sin(a * 14.0)), 6.0) * 0.03 * smoothstep(0.55, 0.85, y01)
+		var k: float = 1.0 + fold * 2.0 + lump * (1.0 - y01 * 0.7) + crease + gather
+		# 바닥은 눌려 평평하다
+		var yy: float = (v.y + 0.0) * 0.82 + 0.2 + maxf(0.0, y01 - 0.82) * 0.04
+		yy = maxf(yy, 0.012 + 0.01 * (1.0 - absf(cos(a * 3.0))))
+		return Vector3(v.x * k * pinch, yy, v.z * k * pinch))
 	mi(g, bm, m, Vector3.ZERO)
 	# 묶은 매듭과 위로 벌어진 자락
 	var knot := sph(g, 0.03, m, Vector3(0, 0.405, 0), 14)
@@ -313,7 +320,7 @@ static func _bag(p: Dictionary) -> Dictionary:
 		q.subdivide_width = 4
 		q.subdivide_depth = 5
 		var fl := deformed(q, func(v): return Vector3(v.x * (1.0 + v.y * 2.5), v.y, sin(v.x * 40.0) * 0.008))
-		var n := mi(g, fl, mat(int(p.get("color", 0x121315)), 0.28, 0.05, {"cull_off": true}), Vector3(0, 0.41, 0) + d * 0.05)
+		var n := mi(g, fl, mat(col, 0.42, 0.0, {"cull_off": true, "metallic_specular": 0.55}), Vector3(0, 0.41, 0) + d * 0.05)
 		n.basis = Basis.looking_at(d, Vector3.UP)
 		n.set_meta("ghost", true)
 	return {"g": g}
@@ -358,7 +365,7 @@ static func _suit() -> Dictionary:
 	var g := node(null)
 	var navy := cloth_m(0x1f2638)
 	var dk := cloth_m(0x161c2a)
-	soft_box(g, Vector3(0.42, 0.06, 0.55), 0.018, navy, Vector3(0, 0.03, 0), Vector3i(10, 3, 12))
+	mi(g, _folded_body(0.42, 0.06, 0.55, 2.1), navy, Vector3.ZERO)
 	# 깃 · 흰 셔츠 · 넥타이 · 단추 · 주머니
 	box(g, Vector3(0.15, 0.01, 0.13), cloth_m(0xf2f2f2), Vector3(0, 0.062, -0.2))
 	var knot := rbox(g, Vector3(0.03, 0.012, 0.024), 0.004, cloth_m(0x7a1d2a), Vector3(0, 0.071, -0.24))
@@ -372,7 +379,7 @@ static func _suit() -> Dictionary:
 		sph(g, 0.009, plastic(0x0e0e10, 0.4), Vector3(0.02, 0.07, 0.02 + i * 0.08), 10).scale = Vector3(1, 0.4, 1)
 	box(g, Vector3(0.09, 0.0012, 0.03), dk, Vector3(-0.115, 0.0606, 0.08))
 	# 세탁소 비닐과 옷걸이
-	soft_box(g, Vector3(0.45, 0.085, 0.6), 0.03, mat(0xffffff, 0.1, 0.0, {"alpha": 0.1, "metallic_specular": 0.8}), Vector3(0, 0.043, 0), Vector3i(10, 3, 12))
+	soft_box(g, Vector3(0.45, 0.085, 0.6), 0.03, mat(0xffffff, 0.12, 0.0, {"alpha": 0.08, "metallic_specular": 0.7}), Vector3(0, 0.043, 0), Vector3i(10, 3, 12))
 	var wire := steel_fine(0x9a9a9a, 0.4)
 	tube(g, [Vector3(-0.16, 0.082, -0.25), Vector3(0.0, 0.086, -0.3), Vector3(0.16, 0.082, -0.25)], 0.0018, wire, 4)
 	tube(g, [Vector3(0, 0.086, -0.3), Vector3(0, 0.088, -0.34), Vector3(0.018, 0.088, -0.36), Vector3(0.03, 0.088, -0.34)], 0.0018, wire, 4)
@@ -505,17 +512,37 @@ static func _salad() -> Dictionary:
 	var g := node(null)
 	var bowl := glass(0xeaf2f0, 0.3, 0.08)
 	lathe(g, [Vector2(0.0, 0.0), Vector2(0.066, 0.0), Vector2(0.08, 0.052), Vector2(0.082, 0.055), Vector2(0.0, 0.055)], bowl, Vector3.ZERO, 28, 55.0)
-	var leaf := pbr("leather", 0x6aa34d, 0.8)
-	var dark := pbr("leather", 0x4a7f33, 0.8)
-	for i in range(14):
+	# 잎: 오목하게 말리고 가장자리가 물결치는 얇은 잎 (양면)
+	var leaf := pbr("leather", 0x7ab356, 0.8, 0.0, {"cull_off": true})
+	var dark := pbr("leather", 0x4d8a36, 0.8, 0.0, {"cull_off": true})
+	for i in range(18):
 		var a := i * 2.4
-		var r := 0.012 + i * 0.0044
-		var s := sph(g, 0.024, leaf if i % 2 == 0 else dark, Vector3(cos(a) * r, 0.02 + fmod(i * 0.37, 1.0) * 0.016, sin(a) * r), 8)
-		s.scale = Vector3(1.0, 0.32, 0.8)
-		s.rotation = Vector3(fmod(i * 0.7, 1.0), a, fmod(i * 1.3, 1.0) * 0.4)
-		s.set_meta("ghost", true)
+		var r := 0.008 + i * 0.0034
+		var q := QuadMesh.new()
+		q.size = Vector2(0.05, 0.04)
+		q.subdivide_width = 6
+		q.subdivide_depth = 5
+		var sd := i * 1.7
+		var lf := deformed(q, func(v):
+			var u: float = v.x / 0.025
+			var w: float = v.y / 0.02
+			var cup: float = (u * u + w * w * 0.6) * 0.008
+			return Vector3(v.x * (1.0 - 0.25 * absf(w)), v.y, cup + sin(u * 7.0 + sd) * 0.0018 * absf(u)))
+		var n := mi(g, lf, leaf if i % 2 == 0 else dark, Vector3(cos(a) * r, 0.022 + fmod(i * 0.37, 1.0) * 0.018, sin(a) * r))
+		n.rotation = Vector3(-PI / 2.0 + (fmod(i * 0.7, 1.0) - 0.5) * 0.9, a, (fmod(i * 1.3, 1.0) - 0.5) * 0.6)
+		n.set_meta("ghost", true)
+	# 방울토마토 반쪽 · 채 썬 당근
 	for v in [Vector3(0.03, 0.04, 0.02), Vector3(-0.024, 0.042, -0.018)]:
-		sph(g, 0.012, mat(0xd8452e, 0.45), v, 10).set_meta("ghost", true)
+		var tm := sph(g, 0.012, mat(0xd8452e, 0.35), v, 12)
+		tm.scale = Vector3(1, 0.75, 1)
+		tm.set_meta("ghost", true)
+		var cut := cyl(g, 0.0105, 0.0105, 0.001, mat(0xe86a50, 0.6), v + Vector3(0, 0.009, 0), 12)
+		cut.set_meta("ghost", true)
+	var carrot := mat(0xe8862a, 0.6)
+	for i in 7:
+		var a := i * 1.3
+		var c := Vector3(cos(a) * 0.025, 0.045, sin(a) * 0.025)
+		rod(g, c, c + Vector3(cos(a + 1.2) * 0.03, 0.003, sin(a + 1.2) * 0.03), 0.0016, carrot, 4).set_meta("ghost", true)
 	return {"g": g}
 
 
@@ -537,19 +564,26 @@ static func _sidedish(p: Dictionary) -> Dictionary:
 
 static func _onigiri() -> Dictionary:
 	var g := node(null)
-	# 둥근 삼각형: 비닐 포장 + 김 띠
-	var pm := PrismMesh.new()
-	pm.size = Vector3(0.09, 0.08, 0.03)
-	pm.subdivide_width = 4
-	pm.subdivide_height = 4
-	pm.subdivide_depth = 2
-	var mesh := deformed(pm, func(v): return v * Vector3(1, 1, 1 - absf(v.x) * 2.0 * 0.4))
-	var n := mi(g, mesh, pbr("fleece", 0xf4f4f0, 0.9), Vector3(0, 0.015, 0))
-	n.rotation.x = -PI / 2.0
-	var nori := mat(0x1c1c1c, 0.65)
-	box(g, Vector3(0.09, 0.031, 0.025), nori, Vector3(0, 0.0155, 0.028))
-	box(g, Vector3(0.094, 0.0005, 0.08), mat(0xe8e4dc, 0.3, 0.0, {"alpha": 0.32}), Vector3(0, 0.0315, 0.0)).set_meta("ghost", true)
-	box(g, Vector3(0.008, 0.0009, 0.082), mat(0xd9402a, 0.4), Vector3(0, 0.032, 0.0)).set_meta("ghost", true)
+	# 편의점 삼각김밥: 둥근 삼각형 밥, 아래쪽은 김 띠, 겉은 투명 비닐과 가운데 빨간 뜯는 줄 · 상표 띠
+	var tri := _round_tri(0.092, 0.084, 0.014)
+	mi(g, _puff_poly(tri, 0.026, 0.004), pbr("fleece", 0xf3f1ea, 0.95, 0.0, {}, 2.5), Vector3.ZERO)
+	var band := _clip_z(tri, 0.018)
+	var nori := []
+	var bc := Vector2.ZERO
+	for p in band:
+		bc += p
+	bc /= band.size()
+	for p in band:
+		nori.append(bc + (p - bc) * 1.03)
+	mi(g, _puff_poly(nori, 0.0272, 0.0035), pbr("paper", 0x1d211c, 0.75), Vector3(0, -0.0006, 0))
+	var film := []
+	for p in tri:
+		film.append(p * 1.035)
+	mi(g, _puff_poly(film, 0.03, 0.005), mat(0xf4f2ec, 0.28, 0.0, {"alpha": 0.1, "metallic_specular": 0.45}), Vector3(0, -0.002, 0)).set_meta("ghost", true)
+	box(g, Vector3(0.007, 0.0008, 0.086), mat(0xd23a28, 0.45), Vector3(0, 0.0332, 0.0)).set_meta("ghost", true)
+	var lab := plate(g, 0.05, 0.022, 0.0006, 0.003, mat(0xf2c63a, 0.6), Vector3(0, 0.0322, 0.004))
+	lab.set_meta("ghost", true)
+	box(g, Vector3(0.036, 0.0007, 0.006), mat(0x9a2a1a, 0.6), Vector3(0, 0.0328, 0.004)).set_meta("ghost", true)
 	return {"g": g}
 
 
@@ -1095,11 +1129,9 @@ static func _giftbox() -> Dictionary:
 static func _dress() -> Dictionary:
 	var g := node(null)
 	var navy := cloth_m(0x2b3a5a)
-	soft_box(g, Vector3(0.34, 0.03, 0.46), 0.012, navy, Vector3(0, 0.015, 0), Vector3i(8, 2, 12))
+	mi(g, _folded_body(0.34, 0.03, 0.46, 4.3), navy, Vector3.ZERO)
 	box(g, Vector3(0.14, 0.006, 0.05), cloth_m(0xf2efe8), Vector3(0, 0.033, -0.2))
 	box(g, Vector3(0.34, 0.002, 0.012), cloth_m(0x1e2a44), Vector3(0, 0.0305, 0.08)).set_meta("ghost", true)
-	for sx in [-1.0, 1.0]:
-		box(g, Vector3(0.002, 0.0018, 0.44), mat(0x1e2a44, 0.9), Vector3(float(sx) * 0.09, 0.0305, 0.0)).set_meta("ghost", true)
 	var tg := plane_up(g, 0.05, 0.075, tmat("price_tag", 0.9), Vector3(0.11, 0.0315, 0.12))
 	tg.rotation.y = -0.4
 	tube(g, [Vector3(0.09, 0.0318, 0.09), Vector3(0.05, 0.034, 0.05), Vector3(0.01, 0.033, 0.02)], 0.0008, mat(0xd8d4c8, 0.9), 3)
@@ -1141,8 +1173,7 @@ static func _figure() -> Dictionary:
 static func _uniform() -> Dictionary:
 	var g := node(null)
 	var w := cloth_m(0xf4f4f0)
-	soft_box(g, Vector3(0.36, 0.05, 0.42), 0.015, w, Vector3(0, 0.025, 0), Vector3i(8, 2, 10))
-	box(g, Vector3(0.34, 0.0015, 0.0025), mat(0xbdbdb6, 0.9), Vector3(0, 0.0505, 0.05)).set_meta("ghost", true)
+	mi(g, _folded_body(0.36, 0.05, 0.42, 6.2), w, Vector3.ZERO)
 	for i in 4:
 		sph(g, 0.0055, plastic(0x2a2a2e, 0.4), Vector3(0.06, 0.0515, -0.14 + i * 0.09), 8).scale = Vector3(1, 0.4, 1)
 	for sx in [-1.0, 1.0]:
@@ -1170,3 +1201,135 @@ static func _piping_kit() -> Dictionary:
 				var a := k * TAU / 6.0
 				box(g, Vector3(0.0014, 0.012, 0.001), ck, c + Vector3(cos(a) * 0.0055, 0.016, sin(a) * 0.0055)).rotation.y = -a
 	return {"g": g, "view": Vector3(60, 0, 0), "anchors": {"top": {"p": Vector3(0, 0.09, 0), "n": Vector3.UP, "r": 0.05}}}
+
+
+## 둥근 다각형을 두께 t로 세운 덩이: 윗면 · 아랫면은 가운데가 puff만큼 부풀고 옆면은 둥글게 감긴다 (원점은 바닥)
+static func _puff_poly(outline: Array, t: float, puff: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := outline.size()
+	var c := Vector2.ZERO
+	for p in outline:
+		c += p
+	c /= n
+	var rings := 6
+	var lay := []
+	# 옆을 감는 고리들: 바닥 가장자리 → 옆 → 윗면 가장자리. 안쪽으로 조금씩 들어가며 둥글게
+	for k in rings + 1:
+		var a: float = float(k) / rings * PI
+		var inset: float = (1.0 - sin(a)) * t * 0.35
+		var y: float = t * 0.5 - cos(a) * t * 0.5
+		var ring := []
+		for p in outline:
+			var d: Vector2 = (c - p).normalized()
+			var q: Vector2 = p + d * inset
+			ring.append(Vector3(q.x, y, q.y))
+		lay.append(ring)
+	for k in rings:
+		for i in n:
+			var a0: Vector3 = lay[k][i]
+			var a1: Vector3 = lay[k][(i + 1) % n]
+			var b0: Vector3 = lay[k + 1][i]
+			var b1: Vector3 = lay[k + 1][(i + 1) % n]
+			st.add_vertex(a0)
+			st.add_vertex(a1)
+			st.add_vertex(b1)
+			st.add_vertex(a0)
+			st.add_vertex(b1)
+			st.add_vertex(b0)
+	# 윗면 · 아랫면: 가운데로 갈수록 부푼 부채꼴 (두 겹 고리)
+	for side in [1, -1]:
+		var edge: Array = lay[rings] if side == 1 else lay[0]
+		var yc: float = (t + puff) if side == 1 else (-puff * 0.3)
+		var mid := []
+		for e in edge:
+			var m: Vector3 = (e + Vector3(c.x, yc, c.y)) / 2.0
+			m.y = (e.y + yc) / 2.0 + (puff * 0.35 if side == 1 else -puff * 0.08)
+			mid.append(m)
+		var cv := Vector3(c.x, yc, c.y)
+		for i in n:
+			var e0: Vector3 = edge[i]
+			var e1: Vector3 = edge[(i + 1) % n]
+			var m0: Vector3 = mid[i]
+			var m1: Vector3 = mid[(i + 1) % n]
+			if side == 1:
+				st.add_vertex(e0); st.add_vertex(m1); st.add_vertex(e1)
+				st.add_vertex(e0); st.add_vertex(m0); st.add_vertex(m1)
+				st.add_vertex(m0); st.add_vertex(cv); st.add_vertex(m1)
+			else:
+				st.add_vertex(e0); st.add_vertex(e1); st.add_vertex(m1)
+				st.add_vertex(e0); st.add_vertex(m1); st.add_vertex(m0)
+				st.add_vertex(m0); st.add_vertex(m1); st.add_vertex(cv)
+	st.generate_normals()
+	var arr := st.commit_to_arrays()
+	var res := ArrayMesh.new()
+	res.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	res.set_meta("a", arr)
+	return res
+
+
+## 모서리가 둥근 삼각형 (꼭짓점이 −z, 밑변이 +z). size: 밑변 폭 · 높이
+static func _round_tri(bw: float, h: float, r: float, seg := 6) -> Array:
+	var P := [Vector2(0, -h / 2.0), Vector2(bw / 2.0, h / 2.0), Vector2(-bw / 2.0, h / 2.0)]
+	var out := []
+	for i in 3:
+		var p: Vector2 = P[i]
+		var a: Vector2 = (P[(i + 2) % 3] - p).normalized()
+		var b: Vector2 = (P[(i + 1) % 3] - p).normalized()
+		var half: float = a.angle_to(b) / 2.0
+		var dist: float = r / sin(absf(half))
+		var cc: Vector2 = p + (a + b).normalized() * dist
+		var t0: Vector2 = p + a * (r / tan(absf(half)))
+		var t1: Vector2 = p + b * (r / tan(absf(half)))
+		var a0: float = (t0 - cc).angle()
+		var a1: float = (t1 - cc).angle()
+		var da: float = wrapf(a1 - a0, -PI, PI)
+		for k in seg + 1:
+			out.append(cc + Vector2.from_angle(a0 + da * k / seg) * r)
+	# 한 방향(시계 반대)으로
+	var area := 0.0
+	for i in out.size():
+		area += out[i].cross(out[(i + 1) % out.size()])
+	if area < 0.0:
+		out.reverse()
+	return out
+
+
+## 반평면 z >= z0 쪽만 남기기
+static func _clip_z(poly: Array, z0: float) -> Array:
+	var out := []
+	for i in poly.size():
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i + 1) % poly.size()]
+		var ia := a.y >= z0
+		var ib := b.y >= z0
+		if ia:
+			out.append(a)
+		if ia != ib:
+			var k: float = (z0 - a.y) / (b.y - a.y)
+			out.append(a.lerp(b, k))
+	return out
+
+
+## 개어 놓은 옷의 몸판: 둥근 테두리, 소매를 접은 세로 자국 둘, 밑단을 접은 가로 자국, 어깨는 비스듬히 (원점은 바닥)
+static func _folded_body(w: float, t: float, d: float, sd: float) -> ArrayMesh:
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w, t, d)
+	bm.subdivide_width = 20
+	bm.subdivide_height = 3
+	bm.subdivide_depth = 24
+	var hw := w / 2.0
+	var hd := d / 2.0
+	return deformed(bm, func(v):
+		var ux: float = absf(v.x) / hw
+		var uz: float = v.z / hd
+		var top: float = (v.y + t / 2.0) / t
+		var edge: float = maxf(0.25, (1.0 - pow(ux, 6.0)) * (1.0 - pow(absf(uz), 6.0)))
+		var y: float = -t / 2.0 + top * t * (0.5 + 0.5 * edge)
+		# 소매를 뒤로 접은 자국 (세로) · 밑단 접은 자국 (가로)
+		y -= (exp(-pow((ux - 0.6) / 0.05, 2.0)) * 0.004 + exp(-pow((uz - 0.42) / 0.05, 2.0)) * 0.003) * top
+		# 밑단 접힌 쪽이 조금 두툼하고, 자잘한 구김
+		y += smoothstep(0.42, 0.6, uz) * 0.003 * top + sin(v.x * 60.0 + sd) * sin(v.z * 45.0) * 0.0012 * top
+		# 어깨: 목 쪽 끝 귀퉁이를 비스듬히
+		var x: float = v.x * (1.0 - 0.1 * smoothstep(0.75, 1.0, -uz) * smoothstep(0.4, 1.0, ux))
+		return Vector3(x, y + t / 2.0, v.z))

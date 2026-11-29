@@ -752,6 +752,16 @@ class NavButton extends Button:
 				draw_arc(Vector2(o.x + 6, o.y + 8.5), 6.2, PI, TAU, 16, c, w, true)
 				draw_arc(Vector2(o.x + 14, o.y - 4.5), 2.7, 0, TAU, 16, c, w, true)
 				draw_arc(Vector2(o.x + 15, o.y + 6.5), 4.6, PI * 1.12, TAU, 12, c, w, true)
+			"archive":
+				# 뚜껑 덮인 기록 상자
+				draw_rect(Rect2(o.x + 1, o.y - 7.5, 18, 4.5), c, false, w)
+				draw_rect(Rect2(o.x + 2.5, o.y - 3, 15, 11), c, false, w)
+				draw_line(Vector2(o.x + 7, o.y + 1), Vector2(o.x + 13, o.y + 1), c, w, true)
+			"apps":
+				# 네모 네 칸
+				for r in 2:
+					for k in 2:
+						draw_rect(Rect2(o.x + 1.5 + k * 9.0, o.y - 8 + r * 9.0, 7, 7), c, false, w)
 			"quit":
 				draw_arc(Vector2(o.x + 9, o.y + 1), 7.0, -PI / 2 + 0.62, PI * 1.5 - 0.62, 26, c, w, true)
 				draw_line(Vector2(o.x + 9, o.y - 8), Vector2(o.x + 9, o.y + 0.5), c, w, true)

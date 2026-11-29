@@ -457,14 +457,22 @@ static func _remote(parent: Node3D, c: Vector3, ry: float) -> void:
 
 static func _futons() -> Dictionary:
 	var g := node(null)
+	# 개어 쌓은 요 · 이불 넷: 누빔 마름모 · 두 번 접은 앞 자락 · 둥근 모서리 · 가장자리 공단 띠
+	var cols := [0xb5576b, 0x4f6f9a, 0xc9a24c, 0x7c4f7a]
+	var y := 0.0
 	for i in range(4):
-		var w := 0.85 - i * 0.03
-		var y := 0.065 + i * 0.13
-		var n := soft_box(g, Vector3(w, 0.13, 0.62), 0.05, tmat("futon%d" % i, 1.0), Vector3((i % 2) * 0.02, y, 0), Vector3i(10, 4, 8))
-		n.rotation.y = (i - 1.5) * 0.02
-		# 개어 놓은 접힘선
-		box(g, Vector3(w - 0.03, 0.0015, 0.6), mat(0x1a1612, 1.0), Vector3((i % 2) * 0.02, y, 0.0)).set_meta("ghost", true)
-	return {"g": g, "foot": Vector2(0.85, 0.62)}
+		var w := 0.86 - i * 0.025
+		var d := 0.6 + (i % 2) * 0.02
+		var t := 0.125 + (i % 3) * 0.008
+		var n := mi(g, _quilt_mesh(w, t, d, 1.7 + i * 0.9), pbr("fabric", cols[i], 0.96, 0.0, {}, 0.55), Vector3((i % 2) * 0.018 - 0.009, y, (i % 3) * 0.01 - 0.01))
+		n.rotation.y = (i - 1.5) * 0.025
+		# 앞 자락의 공단 띠 (접힌 두 겹 사이에 보인다)
+		var band := mat(shade(cols[i], 0.25), 0.55, 0.0, {"metallic_specular": 0.35})
+		var bd := box(g, Vector3(w - 0.07, 0.012, 0.004), band, Vector3((i % 2) * 0.018 - 0.009, y + t * 0.5, d / 2.0 + 0.004 + (i % 3) * 0.01 - 0.01))
+		bd.rotation.y = n.rotation.y
+		bd.set_meta("ghost", true)
+		y += t * 0.94
+	return {"g": g, "foot": Vector2(0.86, 0.62)}
 
 
 static func _emat(p: Dictionary) -> Dictionary:
@@ -1196,53 +1204,65 @@ static func _louver_leaf(g: Node3D, p: Vector3, ang: float, dw: float, h: float,
 		lathe(door, [Vector2(0.0, 0.0), Vector2(0.02, 0.0), Vector2(0.02, 0.003), Vector2(0.01, 0.008), Vector2(0.009, 0.02), Vector2(0.021, 0.03), Vector2(0.022, 0.04), Vector2(0.015, 0.05), Vector2(0.0, 0.052)], chrome(), Vector3.ZERO, 16).transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0), kc)
 
 
-## 하드 캐리어: 세로 홈 껍데기 · 지퍼 · 바퀴 넷 · 손잡이 · 안감 끈 · 개어 넣은 옷
 static func _suitcase() -> Dictionary:
 	var g := node(null)
-	var shell := plastic(0x2f5a8a, 0.34)
-	var dark := plastic(0x24466e, 0.4)
+	# 단단한 플라스틱 여행 가방: 세로 골 · 모서리 보호대 · 지퍼 띠 · 네 바퀴 · 손잡이 · 안감과 고정 끈
+	var shell := pbr("plastic", 0x2f5a8a, 0.38)
+	var rib := pbr("plastic", 0x2a5280, 0.34)
 	var hw := 0.45
 	var hd := 0.65
-	# 아랫 껍데기
-	rbox(g, Vector3(hw, 0.12, hd), 0.03, shell, Vector3(0, 0.06, 0))
+	_shell_half(g, hw, hd, 0.12, shell, rib, false)
 	box(g, Vector3(hw - 0.05, 0.002, hd - 0.05), cloth_m(0x8b8f98), Vector3(0, 0.1, 0))
-	for i in 7:
-		box(g, Vector3(0.014, 0.004, hd - 0.14), dark, Vector3(-0.18 + i * 0.06, 0.001, 0))
-	# 지퍼 테두리
 	var zip := mat(0x1c1c1e, 0.7)
-	_piping(g, hw - 0.012, hd - 0.012, 0.118, zip, 0.005)
-	rbox(g, Vector3(0.018, 0.012, 0.03), 0.003, chrome(0xb0b4b8, 0.3), Vector3(hw / 2.0 - 0.006, 0.118, 0.1))
-	# 바퀴 · 손잡이 · 다이얼 자물쇠
+	_piping(g, hw - 0.012, hd - 0.012, 0.118, zip, 0.006)
+	_piping(g, hw - 0.022, hd - 0.022, 0.113, mat(0x2a2a2c, 0.85), 0.004)
+	var pull := chrome(0xb0b4b8, 0.3)
+	rbox(g, Vector3(0.018, 0.01, 0.034), 0.003, pull, Vector3(hw / 2.0 - 0.006, 0.118, 0.1))
+	rbox(g, Vector3(0.018, 0.01, 0.034), 0.003, pull, Vector3(hw / 2.0 - 0.006, 0.118, 0.14))
+	# 끝면: 바퀴 네 개 (두 겹 바퀴 + 받침) — 눕혀 두었으므로 +z 끝에서 옆으로 나와 있다
+	var wh := plastic(0x1a1a1c, 0.55)
 	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var wc := Vector3(float(sx) * (hw / 2.0 - 0.05), 0.0, float(sz) * (hd / 2.0 - 0.055))
-			rbox(g, Vector3(0.04, 0.012, 0.04), 0.004, rubber(0x1c1c1e), wc + Vector3(0, -0.006, 0))
-	var hg := node(g, Vector3(0, 0.06, -hd / 2.0))
-	rbox(hg, Vector3(0.14, 0.024, 0.012), 0.004, plastic(0x18181a, 0.5), Vector3(0, 0, -0.012))
-	box(g, Vector3(0.05, 0.022, 0.006), plastic(0x18181a, 0.5), Vector3(0.0, 0.08, hd / 2.0 + 0.0025))
+		for k in 2:
+			var c := Vector3(float(sx) * (hw / 2.0 - 0.045), 0.03 + k * 0.0, hd / 2.0 + 0.018)
+			rbox(g, Vector3(0.05, 0.05, 0.03), 0.01, wh, c - Vector3(0, 0, 0.004))
+			for dz in [-1.0, 1.0]:
+				var wl := cyl(g, 0.019, 0.019, 0.012, rubber(0x111112), c + Vector3(float(dz) * 0.011, 0.0, 0.02), 16)
+				wl.rotation.z = PI / 2.0
+	# 위 손잡이 (−z 끝) · 옆 손잡이 (+x)
+	var hm := plastic(0x18181a, 0.5)
+	for dx in [-0.055, 0.055]:
+		rbox(g, Vector3(0.022, 0.03, 0.02), 0.005, hm, Vector3(dx, 0.06, -hd / 2.0 - 0.008))
+	tube(g, [Vector3(-0.055, 0.06, -hd / 2.0 - 0.016), Vector3(-0.03, 0.064, -hd / 2.0 - 0.034), Vector3(0.03, 0.064, -hd / 2.0 - 0.034), Vector3(0.055, 0.06, -hd / 2.0 - 0.016)], 0.009, hm, 8)
+	rbox(g, Vector3(0.016, 0.028, 0.14), 0.006, hm, Vector3(hw / 2.0 + 0.008, 0.06, -0.05))
+	# 다이얼 자물쇠 (+z 끝 옆)
+	rbox(g, Vector3(0.07, 0.03, 0.008), 0.003, hm, Vector3(0.0, 0.08, hd / 2.0 + 0.004))
 	for i in 3:
-		var w0 := cyl(g, 0.006, 0.006, 0.005, mat(0xd8d8d0, 0.4), Vector3(-0.012 + i * 0.012, 0.08, hd / 2.0 + 0.006), 12)
+		var w0 := cyl(g, 0.006, 0.006, 0.005, mat(0xd8d8d0, 0.4), Vector3(-0.014 + i * 0.014, 0.08, hd / 2.0 + 0.01), 12)
 		w0.rotation.z = PI / 2.0
-	# 안 내용물
-	box(g, Vector3(0.4, 0.05, 0.28), cloth_m(0xd9c7a6), Vector3(0, 0.125, -0.15))
-	box(g, Vector3(0.39, 0.002, 0.27), mat(0xa9987a, 0.9), Vector3(0, 0.126, -0.15)).set_meta("ghost", true)
-	box(g, Vector3(0.38, 0.04, 0.25), cloth_m(0x6b7a8a), Vector3(0.01, 0.12, 0.16))
-	box(g, Vector3(0.37, 0.002, 0.24), mat(0x4b5a6a, 0.9), Vector3(0.01, 0.121, 0.16)).set_meta("ghost", true)
-	# 카드 게임 상자
+	# 안 내용물: 갠 옷 두 덩이
+	soft_box(g, Vector3(0.4, 0.05, 0.28), 0.016, cloth_m(0xd9c7a6), Vector3(0, 0.125, -0.15), Vector3i(8, 3, 6))
+	box(g, Vector3(0.39, 0.002, 0.004), mat(0xa9987a, 0.9), Vector3(0, 0.15, -0.15)).set_meta("ghost", true)
+	soft_box(g, Vector3(0.38, 0.04, 0.25), 0.014, cloth_m(0x6b7a8a), Vector3(0.01, 0.12, 0.16), Vector3i(8, 3, 6))
+	box(g, Vector3(0.37, 0.002, 0.004), mat(0x4b5a6a, 0.9), Vector3(0.01, 0.14, 0.16)).set_meta("ghost", true)
+	# 고정 끈 (X자)
+	var strap := cloth_m(0x3a4250)
+	for s in [-1.0, 1.0]:
+		var st := box(g, Vector3(0.03, 0.003, 0.62), strap, Vector3(0, 0.152, 0.0))
+		st.rotation.y = float(s) * 0.5
+		st.set_meta("ghost", true)
 	var cards := node(g, Vector3(0.12, 0.152, 0.18))
 	cards.rotation.y = 0.2
 	rbox(cards, Vector3(0.1, 0.03, 0.07), 0.003, pbr("card", 0xf2c230, 0.6), Vector3.ZERO)
 	text(cards, "CARD", 0.018, ink(0x7a2a2a), Vector3(0, 0.0155, 0), "up")
-	# 뚜껑: 뒤로 열려 있고 안감과 고정 끈
+	# 뚜껑: 뒤로 열려 있고 안쪽은 지퍼 칸막이
 	var lid := node(g, Vector3(0, 0.12, -0.325))
 	lid.rotation.x = deg_to_rad(-100)
-	rbox(lid, Vector3(hw, 0.05, hd), 0.03, shell, Vector3(0, 0.025, 0.325))
-	for i in 7:
-		box(lid, Vector3(0.014, 0.003, hd - 0.14), dark, Vector3(-0.18 + i * 0.06, 0.0515, 0.325))
-	box(lid, Vector3(hw - 0.05, 0.002, hd - 0.05), cloth_m(0x8b8f98), Vector3(0, -0.001, 0.325))
-	for sx in [-1.0, 1.0]:
-		box(lid, Vector3(0.03, 0.004, hd - 0.1), cloth_m(0x4a5260), Vector3(float(sx) * 0.1, -0.003, 0.325))
-	return {"g": g, "foot": Vector2(0.45, 0.66)}
+	var ln := node(lid, Vector3(0, 0, 0.325))
+	_shell_half(ln, hw, hd, 0.06, shell, rib, true)
+	box(ln, Vector3(hw - 0.05, 0.002, hd - 0.05), cloth_m(0x8b8f98), Vector3(0, 0.001, 0))
+	_piping(ln, hw - 0.012, hd - 0.012, 0.002, zip, 0.006)
+	box(ln, Vector3(hw - 0.07, 0.004, 0.003), mat(0x2a2a2c, 0.8), Vector3(0, -0.001, 0.02)).set_meta("ghost", true)
+	return {"g": g, "foot": Vector2(0.45, 0.7)}
 
 
 ## 키보드: 키 하나하나 (한글 두벌식 표기). 원점은 받침 가운데, w 폭
@@ -1394,67 +1414,92 @@ static func _mouse(parent: Node3D, c: Vector3, ry: float) -> void:
 	tube(parent, [c + Vector3(0.0, 0.012, -0.075), c + Vector3(-0.012, 0.004, -0.12), c + Vector3(0.05, 0.004, -0.2), c + Vector3(-0.2, 0.004, -0.27)], 0.002, rubber(0x18181c), 5)
 
 
-## 게이밍 의자: 측면 볼스터 · 스티치 · 머리 쿠션 · 허리 쿠션 · 팔걸이 · 레버 · 가스실린더 · 별다리 · 바퀴
 static func _gaming_chair() -> Dictionary:
 	var g := node(null)
 	var m := leather(0x1d1f24, 0.5)
 	var ac := leather(0x7a2a3a, 0.5)
 	var bk := plastic(0x18191c, 0.5)
-	# 방석: 양옆 볼스터가 솟아 있다
+	var seam_m := mat(0x0c0d10, 0.8)
+	# 방석: 양옆 볼스터가 솟고 앞이 둥글게 말렸다
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.52, 0.09, 0.52)
-	bm.subdivide_width = 14
-	bm.subdivide_depth = 12
-	bm.subdivide_height = 2
+	bm.size = Vector3(0.52, 0.1, 0.52)
+	bm.subdivide_width = 18
+	bm.subdivide_depth = 16
+	bm.subdivide_height = 3
 	var seat := deformed(bm, func(v):
 		var ax: float = absf(v.x) / 0.26
 		var az: float = absf(v.z) / 0.26
-		var bol: float = smoothstep(0.55, 0.95, ax) * 0.04 + smoothstep(0.75, 1.0, az) * 0.012
+		var top: float = (v.y + 0.05) / 0.1
+		var bol: float = smoothstep(0.55, 0.92, ax) * 0.05 * top
+		var front: float = smoothstep(0.7, 1.0, v.z / 0.26) * 0.012 * top
 		var soft: float = (1.0 - pow(ax, 8.0)) * (1.0 - pow(az, 8.0))
-		return Vector3(v.x, v.y * (0.45 + 0.55 * soft) + (bol if v.y > 0.0 else 0.0), v.z))
+		return Vector3(v.x * (1.0 - 0.06 * smoothstep(0.6, 1.0, -v.z / 0.26) * top), v.y * (0.45 + 0.55 * soft) + bol - front - 0.006 * (1.0 - ax * ax) * top, v.z))
 	mi(g, seat, m, Vector3(0, 0.48, 0))
-	rbox(g, Vector3(0.34, 0.012, 0.44), 0.003, ac, Vector3(0, 0.525, 0.005)).set_meta("ghost", true)
-	# 등판: 위로 좁아지고 양옆이 솟았다. 뒤로 살짝 기울었다
-	var back := node(g, Vector3(0, 0.92, 0.26))
-	back.rotation.x = 0.12
+	# 가운데 판 (빨간 박음 띠)
+	for sx in [-1.0, 1.0]:
+		box(g, Vector3(0.012, 0.004, 0.44), ac, Vector3(float(sx) * 0.145, 0.532, 0.0)).set_meta("ghost", true)
+	# 등판: 날개처럼 앞으로 감싼 옆 볼스터, 어깨에서 좁아졌다 머리 받침에서 다시 넓어지는 모양, 위가 둥글다
+	var back := node(g, Vector3(0, 0.95, 0.265))
+	back.rotation.x = 0.13
+	var BH := 0.86
 	var bb := BoxMesh.new()
-	bb.size = Vector3(0.5, 0.8, 0.09)
-	bb.subdivide_width = 14
-	bb.subdivide_height = 16
-	bb.subdivide_depth = 2
+	bb.size = Vector3(0.52, BH, 0.1)
+	bb.subdivide_width = 22
+	bb.subdivide_height = 28
+	bb.subdivide_depth = 3
 	var bmesh := deformed(bb, func(v):
-		var t: float = (v.y + 0.4) / 0.8
-		var ax: float = absf(v.x) / 0.25
-		var sq: float = lerpf(1.04, 0.72, smoothstep(0.1, 1.0, t))
-		var bol: float = smoothstep(0.55, 0.95, ax) * 0.05 * (1.0 if v.z < 0.0 else 0.0)
+		var t: float = (v.y + BH / 2.0) / BH
+		var ax: float = absf(v.x) / 0.26
+		# 폭: 허리 1.0 → 어깨 0.9 → 목 0.56 → 머리 받침 0.66 → 꼭대기 둥글게
+		var sq: float = lerpf(1.0, 0.9, smoothstep(0.15, 0.62, t))
+		sq = lerpf(sq, 0.56, smoothstep(0.66, 0.76, t))
+		sq = lerpf(sq, 0.66, smoothstep(0.78, 0.86, t))
+		var round_top: float = sqrt(maxf(0.0, 1.0 - pow(smoothstep(0.9, 1.0, t) * ax, 2.0)))
+		var y: float = v.y - (1.0 - round_top) * 0.06
+		# 앞면(−z)의 옆 날개: 바깥으로 갈수록 앞으로 솟는다 (머리 받침에는 없다)
+		var wing: float = smoothstep(0.5, 0.95, ax) * 0.075 * (1.0 - smoothstep(0.6, 0.72, t)) * (1.0 if v.z < 0.0 else 0.25)
 		var soft: float = 1.0 - pow(ax, 10.0)
-		return Vector3(v.x * sq, v.y, v.z * (0.4 + 0.6 * soft) - bol))
+		var lumbar: float = exp(-pow((t - 0.25) / 0.1, 2.0)) * 0.018 * (1.0 - ax) * (1.0 if v.z < 0.0 else 0.0)
+		return Vector3(v.x * sq, y, v.z * (0.45 + 0.55 * soft) - wing - lumbar))
 	mi(back, bmesh, m, Vector3.ZERO)
-	var seam_m := mat(0x0c0d10, 0.8)
-	for sx in [-1.0, 1.0]:
-		box(back, Vector3(0.002, 0.62, 0.002), seam_m, Vector3(float(sx) * 0.155, -0.04, 0.0452)).set_meta("ghost", true)
-	box(back, Vector3(0.006, 0.42, 0.003), mat(0x1a1a1c, 0.6), Vector3(0, -0.06, 0.0456)).set_meta("ghost", true)
-	rbox(back, Vector3(0.05, 0.02, 0.004), 0.002, ac, Vector3(0, 0.27, 0.0458))
-	var stripe := soft_box(back, Vector3(0.16, 0.56, 0.02), 0.008, ac, Vector3(0, -0.06, -0.044), Vector3i(4, 10, 2))
+	# 등판 가운데 빨간 판과 박음질 두 줄
+	var stripe := soft_box(back, Vector3(0.15, 0.5, 0.014), 0.006, ac, Vector3(0, -0.1, -0.046), Vector3i(4, 10, 2))
 	stripe.set_meta("ghost", true)
-	# 머리 쿠션 · 허리 쿠션 · 끈
-	soft_box(back, Vector3(0.2, 0.1, 0.07), 0.03, ac, Vector3(0, 0.3, -0.07), Vector3i(6, 4, 4)).set_meta("ghost", true)
-	soft_box(back, Vector3(0.26, 0.16, 0.08), 0.035, m, Vector3(0, -0.25, -0.07), Vector3i(6, 4, 4)).set_meta("ghost", true)
-	text(back, "PRO", 0.04, ink(0xd8d8dc), Vector3(0, 0.3, -0.106)).rotation.y = PI
 	for sx in [-1.0, 1.0]:
-		box(back, Vector3(0.016, 0.0016, 0.1), rubber(0x2a2a2a), Vector3(float(sx) * 0.08, 0.32, -0.02)).set_meta("ghost", true)
+		box(back, Vector3(0.002, 0.56, 0.002), seam_m, Vector3(float(sx) * 0.15, -0.08, -0.0505)).set_meta("ghost", true)
+	# 어깨 벨트 구멍 둘 (목 아래)
+	for sx in [-1.0, 1.0]:
+		rbox(back, Vector3(0.05, 0.075, 0.104), 0.012, mat(0x070708, 0.9), Vector3(float(sx) * 0.1, 0.22, 0.0)).set_meta("ghost", true)
+	# 머리 쿠션 · 허리 쿠션 (끈으로 매달림)
+	soft_box(back, Vector3(0.22, 0.11, 0.075), 0.032, ac, Vector3(0, 0.31, -0.075), Vector3i(6, 4, 4)).set_meta("ghost", true)
+	text(back, "PRO", 0.034, ink(0xd8d8dc), Vector3(0, 0.31, -0.114)).rotation.y = PI
+	soft_box(back, Vector3(0.28, 0.16, 0.085), 0.038, m, Vector3(0, -0.24, -0.085), Vector3i(6, 4, 4)).set_meta("ghost", true)
+	for sx in [-1.0, 1.0]:
+		box(back, Vector3(0.016, 0.0016, 0.11), rubber(0x2a2a2a), Vector3(float(sx) * 0.09, 0.33, -0.025)).set_meta("ghost", true)
+	# 등 뒤 판: 딱딱한 플라스틱 껍데기와 로고 띠
+	var shell := deformed(bb, func(v):
+		var t: float = (v.y + BH / 2.0) / BH
+		var ax: float = absf(v.x) / 0.26
+		var sq: float = lerpf(1.0, 0.9, smoothstep(0.15, 0.62, t))
+		sq = lerpf(sq, 0.56, smoothstep(0.66, 0.76, t))
+		sq = lerpf(sq, 0.66, smoothstep(0.78, 0.86, t))
+		var round_top: float = sqrt(maxf(0.0, 1.0 - pow(smoothstep(0.9, 1.0, t) * ax, 2.0)))
+		return Vector3(v.x * sq * 0.96, (v.y - (1.0 - round_top) * 0.06) * 0.97, 0.058 + v.z * 0.14))
+	mi(back, shell, bk, Vector3.ZERO)
+	rbox(back, Vector3(0.05, 0.018, 0.004), 0.002, ac, Vector3(0, 0.27, 0.064))
 	# 팔걸이: 받침 · 패드 · 높이 버튼
 	for sx in [-1.0, 1.0]:
 		var x: float = float(sx) * 0.3
 		rbox(g, Vector3(0.045, 0.2, 0.05), 0.008, bk, Vector3(x, 0.58, 0.06))
-		rbox(g, Vector3(0.05, 0.03, 0.26), 0.012, rubber(0x2a2a2e), Vector3(x, 0.7, 0.02))
+		rbox(g, Vector3(0.055, 0.032, 0.26), 0.014, rubber(0x2a2a2e), Vector3(x, 0.7, 0.02))
 		rbox(g, Vector3(0.015, 0.018, 0.012), 0.003, plastic(0x4a4a4e, 0.4), Vector3(x + float(sx) * 0.029, 0.625, 0.02))
-	# 받침: 틸트 박스 · 레버 · 가스실린더 · 별다리 · 바퀴
+	# 받침: 틸트 박스 · 레버 · 가스실린더 덮개 · 별다리 · 바퀴
 	rbox(g, Vector3(0.22, 0.05, 0.28), 0.008, bk, Vector3(0, 0.41, 0.02))
 	for sx in [-1.0, 1.0]:
 		tube(g, [Vector3(float(sx) * 0.1, 0.41, 0.02), Vector3(float(sx) * 0.26, 0.4, 0.0)], 0.0065, chrome(0x8c9094, 0.3), 6, false)
 		sph(g, 0.012, bk, Vector3(float(sx) * 0.27, 0.4, 0.0), 8)
 	lathe(g, [Vector2(0.0, 0.08), Vector2(0.03, 0.08), Vector2(0.03, 0.2), Vector2(0.024, 0.205), Vector2(0.024, 0.4), Vector2(0.0, 0.4)], chrome(0x7c8084, 0.28), Vector3.ZERO, 14, 50.0)
+	lathe(g, [Vector2(0.0, 0.09), Vector2(0.04, 0.09), Vector2(0.04, 0.1), Vector2(0.036, 0.12), Vector2(0.036, 0.25), Vector2(0.034, 0.26), Vector2(0.0, 0.26)], bk, Vector3.ZERO, 16, 40.0)
 	var leg := painted(0x202226, 0.4)
 	for i in range(5):
 		var a := i / 5.0 * TAU
@@ -1636,21 +1681,27 @@ static func _fan() -> Dictionary:
 	return {"g": g, "foot": Vector2(0.3, 0.3)}
 
 
-## 식판 더미: 칸마다 파인 스테인리스 식판과 포개 놓은 그릇, 수저
 static func _trays() -> Dictionary:
 	var g := node(null)
+	# 스테인리스 식판 다섯: 둥글게 말린 테두리, 밥 · 국 · 반찬 칸이 오목하게 파였다
 	for i in range(5):
-		var t := node(g, Vector3((i % 2) * 0.01, 0.0 + i * 0.022, (i % 3) * 0.008))
-		t.rotation.y = (i - 2) * 0.04
-		var m := steel(0xc9c9c2, 0.34) if i % 2 == 0 else steel(0xb9b9b2, 0.4)
-		rbox(t, Vector3(0.36, 0.02, 0.27), 0.01, m, Vector3(0, 0.01, 0))
-		for c in [[-0.12, -0.06, 0.09, 0.09], [0.0, -0.06, 0.09, 0.09], [0.12, -0.06, 0.09, 0.09], [-0.07, 0.065, 0.16, 0.1], [0.095, 0.065, 0.13, 0.1]]:
-			box(t, Vector3(float(c[2]), 0.0006, float(c[3])), mat(0x6a6a66, 0.5, 0.3), Vector3(float(c[0]), 0.0205, float(c[1])))
-	for v in [Vector3(-0.09, 0.11, -0.05), Vector3(0.08, 0.11, -0.05)]:
-		lathe(g, [Vector2(0.0, 0.0), Vector2(0.035, 0.0), Vector2(0.046, 0.04), Vector2(0.046, 0.044), Vector2(0.041, 0.044), Vector2(0.03, 0.006), Vector2(0.0, 0.006)], painted(0xf2f0ea, 0.2), v, 22, 60.0)
-	var sp := steel(0xd0d0cc, 0.26)
-	rod(g, Vector3(-0.15, 0.114, 0.09), Vector3(0.12, 0.114, 0.1), 0.0028, sp, 6).set_meta("ghost", true)
-	rod(g, Vector3(-0.15, 0.114, 0.103), Vector3(0.12, 0.114, 0.112), 0.0028, sp, 6).set_meta("ghost", true)
+		var t := node(g, Vector3((i % 2) * 0.012 - 0.006, i * 0.019, (i % 3) * 0.008 - 0.008))
+		t.rotation.y = (i - 2) * 0.045
+		var m := steel(0xc9c9c2, 0.3) if i % 2 == 0 else steel(0xbdbdb6, 0.36)
+		_meal_tray(t, m, i == 4)
+	# 맨 위 식판: 엎어 둔 밥그릇 둘 · 숟가락 · 젓가락
+	for v in [Vector3(-0.1, 0.098, -0.045), Vector3(0.075, 0.098, -0.048)]:
+		lathe(g, [Vector2(0.0, 0.0), Vector2(0.034, 0.0), Vector2(0.036, 0.004), Vector2(0.047, 0.04), Vector2(0.049, 0.045), Vector2(0.045, 0.046), Vector2(0.033, 0.007), Vector2(0.0, 0.007)], pbr("plastic", 0xf2f0ea, 0.3), v, 26, 60.0)
+	var sp := steel_fine(0xd0d0cc, 0.22)
+	var sy := 0.1
+	tube(g, [Vector3(-0.16, sy, 0.085), Vector3(0.0, sy + 0.002, 0.092), Vector3(0.1, sy + 0.003, 0.097)], 0.0026, sp, 6).set_meta("ghost", true)
+	tube(g, [Vector3(-0.16, sy, 0.1), Vector3(0.0, sy + 0.002, 0.106), Vector3(0.1, sy + 0.003, 0.11)], 0.0026, sp, 6).set_meta("ghost", true)
+	var spoon := node(g, Vector3(0.11, sy, 0.065))
+	spoon.rotation.y = 0.08
+	rbox(spoon, Vector3(0.12, 0.003, 0.012), 0.0014, sp, Vector3(-0.05, 0.0, 0.0)).set_meta("ghost", true)
+	var bowl := sph(spoon, 0.02, sp, Vector3(0.025, 0.002, 0.0), 14)
+	bowl.scale = Vector3(1.25, 0.22, 0.95)
+	bowl.set_meta("ghost", true)
 	return {"g": g, "foot": Vector2(0.38, 0.3)}
 
 
@@ -2222,19 +2273,24 @@ static func _garment(g: Node3D, kind: String, c: int, sd: float) -> void:
 			_gpatch(g, kind, sd, -0.012, -0.045, 0.17, 0.15, rib)
 		"dress":
 			_gpatch(g, kind, sd, -0.29, -0.315, W * 0.74, W * 0.74, mat(shade(c, 0.15), 0.9))
+	# 재킷 · 코트: 앞섶 위로 접혀 나온 깃 (양쪽, 입체)
+	if kind in ["coat", "long"]:
+		var lap_m := cloth_m(shade(c, 0.12))
+		for sz in [-1.0, 1.0]:
+			var ln := node(g, Vector3(fx.call(0.1, -0.12) + 0.004, -0.13, float(sz) * 0.055))
+			ln.rotation = Vector3(float(sz) * 0.32, 0.0, 0.0)
+			soft_box(ln, Vector3(0.008, 0.2, 0.06), 0.003, lap_m, Vector3.ZERO, Vector3i(1, 6, 3)).set_meta("ghost", true)
 	if sl <= 0.0:
 		return
-	var sw := 0.11
-	var sm := BoxMesh.new()
-	sm.size = Vector3(T * 0.75, sl, sw)
-	sm.subdivide_height = 8
-	sm.subdivide_depth = 3
-	var smesh := deformed(sm, func(v):
-		var t: float = 0.5 - v.y / sl
-		return Vector3(v.x * (0.5 + 0.5 * (1.0 - pow(absf(v.z) / (sw / 2.0), 4.0))), v.y - sl / 2.0, v.z * (1.0 - 0.22 * t)))
+	# 소매: 어깨에서 늘어진 둥근 관 (두께 쪽으로 눌렸다), 아래로 갈수록 가늘고 끝은 소맷부리
 	for sz in [-1.0, 1.0]:
-		var sv := mi(g, smesh, m, Vector3(T * 0.15, -0.07, sz * (W / 2.0 + 0.008)))
-		sv.rotation.x = sz * 0.05
+		var sn := node(g, Vector3(T * 0.12, -0.06, float(sz) * (W / 2.0 + 0.012)))
+		sn.scale = Vector3(0.62, 1.0, 1.0)
+		var pts := [Vector3(0, 0, 0), Vector3(0.004, -sl * 0.34, float(sz) * 0.018), Vector3(0.01, -sl * 0.7, float(sz) * 0.026), Vector3(0.016, -sl, float(sz) * 0.016)]
+		tube(sn, pts, 0.05, m, 12, true, 4, Vector3.ZERO, [0.056, 0.05, 0.045, 0.041])
+		if kind in ["coat", "long", "shirt"]:
+			var cuff := ring(sn, 0.041, 0.006, mat(shade(c, 0.1), 0.9), Vector3(0.016, -sl + 0.012, float(sz) * 0.016), 24, 6)
+			cuff.set_meta("ghost", true)
 
 
 ## 옷의 두께 방향 위치: 가장자리 · 어깨는 얇고, 아래로 갈수록 주름이 깊다 (x: 가운데 면에서의 거리, 앞면은 두께/2)
@@ -2295,3 +2351,98 @@ static func _rail(p: Dictionary) -> Dictionary:
 		_hanger(gn, wire, wire, GARMENTS[kind][0] * 0.42, false)
 		_garment(gn, kind, clothes[i][1], 1.3 + i)
 	return {"g": g}
+
+
+## 누빈 솜이불 한 덩이 (개어 놓은 모양): 바닥은 평평, 위는 누빔 마름모로 오목, 앞면은 두 겹으로 접힌 자국
+static func _quilt_mesh(w: float, t: float, d: float, sd: float) -> ArrayMesh:
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w, t, d)
+	bm.subdivide_width = 30
+	bm.subdivide_height = 6
+	bm.subdivide_depth = 22
+	var hx := w / 2.0
+	var hz := d / 2.0
+	var ht := t / 2.0
+	return deformed(bm, func(v):
+		var ux: float = absf(v.x) / hx
+		var uz: float = absf(v.z) / hz
+		var yu: float = (v.y + ht) / t
+		# 둥근 테두리: 가장자리로 갈수록 위아래가 오므라든다
+		var edge: float = maxf(0.18, (1.0 - pow(ux, 6.0)) * (1.0 - pow(uz, 6.0)))
+		var yy: float = -ht + yu * t * (0.55 + 0.45 * edge)
+		# 누빔: 대각선 두 방향 바느질 줄이 윗면을 눌러 마름모가 볼록
+		var k := PI / 0.115
+		var sa: float = absf(sin((v.x + v.z) * k + sd))
+		var sb: float = absf(sin((v.x - v.z) * k + sd * 0.7))
+		var quilt: float = (1.0 - smoothstep(0.0, 0.3, minf(sa, sb))) * 0.018 * smoothstep(0.55, 1.0, yu) * edge
+		yy -= quilt
+		# 가운데가 조금 꺼지고, 앞쪽 접힌 곳은 두툼하다
+		yy -= 0.006 * (1.0 - ux * ux) * (1.0 - uz * uz) * yu
+		var z: float = v.z
+		var x: float = v.x
+		if v.z > 0.0:
+			# 앞면: 두 겹으로 접혀 중간에 홈 하나, 겹마다 둥글게 부풀었다
+			var fold: float = sin(yu * PI * 2.0)
+			z += (0.012 * absf(fold) - 0.006) * smoothstep(0.6, 1.0, uz)
+		x += sin(v.z * 9.0 + sd) * 0.004 * ux
+		return Vector3(x, yy + ht, z))
+
+
+## 식판 한 장 (원점은 바닥 가운데): 바닥판 + 칸막이 둑 + 말린 테두리
+static func _meal_tray(t: Node3D, m: Material, top: bool) -> void:
+	var W := 0.36
+	var Dp := 0.27
+	plate(t, W - 0.012, Dp - 0.012, 0.003, 0.02, m, Vector3(0, 0.0015, 0))
+	# 말린 테두리: 둘레를 도는 둥근 관
+	var r := 0.02
+	var pts := []
+	var hx := W / 2.0 - 0.008
+	var hz := Dp / 2.0 - 0.008
+	for k in 4:
+		var cx: float = hx - r if k == 0 or k == 3 else -hx + r
+		var cz: float = hz - r if k < 2 else -hz + r
+		for s in 5:
+			var a: float = (k * 0.5 + s / 8.0) * PI
+			pts.append(Vector3(cx + cos(a) * r, 0.016, cz + sin(a) * r))
+	pts.append(pts[0])
+	tube(t, pts, 0.004, m, 7, true, 3)
+	# 벽: 테두리에서 바닥판으로 내려가는 비탈
+	for sz in [-1.0, 1.0]:
+		var wall := box(t, Vector3(W - 0.05, 0.014, 0.003), m, Vector3(0, 0.009, float(sz) * (Dp / 2.0 - 0.012)))
+		wall.rotation.x = float(sz) * 0.5
+	for sx in [-1.0, 1.0]:
+		var wall := box(t, Vector3(0.003, 0.014, Dp - 0.05), m, Vector3(float(sx) * (W / 2.0 - 0.012), 0.009, 0))
+		wall.rotation.z = -float(sx) * 0.5
+	# 칸막이 둑: 앞줄 반찬 셋, 뒷줄 밥 · 국
+	var dam := func(a: Vector3, b: Vector3):
+		var c := (a + b) / 2.0
+		var L := a.distance_to(b)
+		var dm := rbox(t, Vector3(L, 0.012, 0.006), 0.003, m, c + Vector3(0, 0.006, 0))
+		dm.rotation.y = -atan2(b.z - a.z, b.x - a.x)
+	dam.call(Vector3(-0.16, 0, 0.0), Vector3(0.16, 0, 0.0))
+	dam.call(Vector3(-0.055, 0, -0.12), Vector3(-0.055, 0, 0.0))
+	dam.call(Vector3(0.055, 0, -0.12), Vector3(0.055, 0, 0.0))
+	dam.call(Vector3(0.0, 0, 0.0), Vector3(0.0, 0, 0.12))
+	if top:
+		# 맨 위 식판만: 마른 밥알 몇 톨과 국물 자국
+		var rice := mat(0xf4efe2, 0.7)
+		for i in 9:
+			var p := Vector3(-0.09 + fmod(i * 0.37, 0.07), 0.0035, 0.03 + fmod(i * 0.53, 0.07))
+			sph(t, 0.0022, rice, p, 5).scale = Vector3(1.6, 0.6, 1.0)
+		var soup := mat(0x8a6a3a, 0.4, 0.0, {"alpha": 0.35})
+		plate(t, 0.08, 0.06, 0.0004, 0.02, soup, Vector3(0.09, 0.0032, 0.055)).set_meta("ghost", true)
+
+
+## 가방 껍데기 반쪽 (원점: 열린 면 가운데). up이면 열린 면이 아래(뚜껑), 아니면 위(몸통). 바깥에 세로 골
+static func _shell_half(g: Node3D, hw: float, hd: float, h: float, shell: Material, rib: Material, up: bool) -> void:
+	rbox(g, Vector3(hw, h, hd), 0.045, shell, Vector3(0, h / 2.0, 0))
+	# 바깥에서 보이는 면 (뚜껑의 등): 세로 골 다섯 줄
+	if up:
+		for i in 5:
+			var r := rbox(g, Vector3(0.026, 0.008, hd - 0.12), 0.004, rib, Vector3(-0.16 + i * 0.08, h + 0.002, 0))
+			r.set_meta("ghost", true)
+	# 모서리 보호대
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var c := Vector3(float(sx) * (hw / 2.0 - 0.012), h / 2.0, float(sz) * (hd / 2.0 - 0.012))
+			rbox(g, Vector3(0.036, h + 0.004, 0.036), 0.013, plastic(0x1c2a3c, 0.5), c).set_meta("ghost", true)

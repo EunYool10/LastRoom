@@ -62,6 +62,8 @@ var sens := 0.0022
 var hud: CanvasLayer
 var H_ := {}
 var tmove := Vector2.ZERO
+## 게임패드 왼쪽 스틱 (pad.gd가 매 프레임 넣는다)
+var padmove := Vector2.ZERO
 var touchpad: Control
 var stain_aim = null
 var crouch := 0.0
@@ -101,6 +103,7 @@ func setup(e: Dictionary, state: Dictionary, is_preview := false) -> void:
 		stains.append(Stain.new(sd, self))
 	_build_items()
 	_build_envs()
+	_build_decor()
 	_build_lights()
 	_build_player()
 	if preview:
@@ -258,7 +261,7 @@ func _wall_hole(i: int) -> Rect2:
 
 ## 스위치 · 콘센트 · 천장 설비 (장마다 가구를 피한 자리)
 ## [벽 (n/s/w/e), 벽을 따른 좌표, 높이]
-const OUTLETS := {1: [["e", 0.9, 0.3], ["n", 0.75, 0.3]], 2: [["s", -0.25, 0.3], ["e", -0.6, 0.3]], 3: [["w", 0.05, 0.3], ["e", 0.2, 0.32]], 4: [["e", 0.9, 0.3], ["n", 1.0, 0.3]], 5: [["n", 0.6, 0.3], ["w", -0.3, 0.3]]}
+const OUTLETS := {1: [["e", 0.9, 0.3], ["n", 0.75, 0.3]], 2: [["s", -0.25, 0.3], ["e", -0.6, 0.3]], 3: [["w", 0.05, 0.3], ["e", 0.31, 0.32]], 4: [["e", 0.9, 0.3], ["n", 0.3, 0.3]], 5: [["n", 0.6, 0.3], ["w", -0.3, 0.3]]}
 ## 문을 기준으로 스위치를 둘 쪽 (세상 x 부호)
 const SWITCH_SIDE := {1: -1.0, 2: 1.0, 3: -1.0, 4: -1.0, 5: 1.0}
 
@@ -266,6 +269,7 @@ const SWITCH_SIDE := {1: -1.0, 2: 1.0, 3: -1.0, 4: -1.0, 5: 1.0}
 func _wall_fixture(res: Dictionary, wall: String, along: float, y: float) -> void:
 	Build.finish(res)
 	var g: Node3D = res.g
+	g.set_meta("fixture", "%s@%s%.2f" % [res.get("kind", "wall"), wall, along])
 	add_child(g)
 	match wall:
 		"n":
@@ -284,6 +288,7 @@ func _wall_fixture(res: Dictionary, wall: String, along: float, y: float) -> voi
 func _ceil_fixture(res: Dictionary, x: float, z: float) -> void:
 	Build.finish(res)
 	var g: Node3D = res.g
+	g.set_meta("fixture", "%s@ceil%.2f,%.2f" % [res.get("kind", "ceil"), x, z])
 	add_child(g)
 	g.position = Vector3(x, H, z)
 
@@ -312,6 +317,7 @@ func _build_furniture() -> void:
 func _add_furniture(f: Dictionary) -> void:
 	var res := Build.furniture(f.t, f.get("p", {}))
 	var g: Node3D = res.g
+	g.set_meta("furn", f.t)
 	add_child(g)
 	g.position = Vector3(f.x, f.get("y", 0.0), f.z)
 	g.rotation.y = deg_to_rad(f.get("ry", 0.0))
@@ -631,12 +637,16 @@ func _build_hud() -> void:
 	Ui.pin(tb, 0, 1, 32, -30, 1, -1)
 	H_.tools = []
 	for i in range(3):
-		var l := Ui.shadow(Ui.label(["1  손", "2  소독 분무기", "3  스크러버"][i], 16, Ui.DIM, Ui.sans_b), 3)
+		var l := Ui.shadow(Ui.label("", 16, Ui.DIM, Ui.sans_b), 3)
 		tb.add_child(l)
 		H_.tools.append(l)
-	var inv := Ui.shadow(Ui.label("I  보관함", 16, Color(1, 1, 1, 0.38), Ui.sans_b), 3)
+	var inv := Ui.shadow(Ui.label("", 16, Color(1, 1, 1, 0.38), Ui.sans_b), 3)
 	tb.add_child(inv)
-	tb.add_child(Ui.shadow(Ui.label("C  숙이기" if OS.has_feature("web") else "Ctrl  숙이기", 16, Color(1, 1, 1, 0.38), Ui.sans_b), 3))
+	H_.inv = inv
+	var crl := Ui.shadow(Ui.label("", 16, Color(1, 1, 1, 0.38), Ui.sans_b), 3)
+	tb.add_child(crl)
+	H_.crouch = crl
+	H_.toolbar = tb
 	tb.visible = not Game.touch
 	root.add_child(tb)
 	var fl := Ui.shadow(Ui.label("", 14, Ui.DIM, Ui.sans), 3)
@@ -659,12 +669,11 @@ func _build_hud() -> void:
 	line.color = Color(Ui.INK, 0.25)
 	line.custom_minimum_size = Vector2(0, 1)
 	cv.add_child(line)
-	if Game.touch:
-		cv.add_child(Ui.label("보관 · 폐기 · 내려놓기 중에 고른다", 16, Ui.INK, Ui.sans_b))
-	else:
-		cv.add_child(Ui.label("왼쪽 클릭 · E     보관함에 넣기", 16, Ui.INK, Ui.sans_b))
-		cv.add_child(Ui.label("Q     폐기", 16, Ui.INK, Ui.sans_b))
-		cv.add_child(Ui.label("오른쪽 클릭 · X     내려놓기", 16, Ui.INK, Ui.sans_b))
+	H_.ckeys = []
+	for i in 3:
+		var kl := Ui.label("", 16, Ui.INK, Ui.sans_b)
+		cv.add_child(kl)
+		H_.ckeys.append(kl)
 	var cm := Ui.label("", 15, Ui.RED, Ui.sans, true)
 	cm.custom_minimum_size = Vector2(326, 0)
 	cv.add_child(cm)
@@ -676,6 +685,7 @@ func _build_hud() -> void:
 	H_.cname = cn
 	H_.cdesc = cd
 	H_.cmsg = cm
+	refresh_hints()
 	if Game.touch and not preview:
 		touchpad = load("res://scripts/touch.gd").new()
 		touchpad.room = self
@@ -730,11 +740,11 @@ func _update_prompt() -> void:
 	if card == null and stain_aim != null and (tool != 1 or aim == null or aim.type == "stain" or aim.type == "solid"):
 		var st: Stain = stain_aim.obj
 		n = st.def.name
-		var how := "분무기  ·  스크러버" if Game.touch else "2 분무기  ·  3 스크러버"
+		var how := _tools_hint()
 		if tool == 2:
-			how = ("뿌리기 버튼을 누르고 있기" if Game.touch else "클릭 유지: 소독약 분사") if stain_aim.dist < 3.0 else "조금 더 가까이"
+			how = _use_hint(2) if stain_aim.dist < 3.0 else "조금 더 가까이"
 		elif tool == 3:
-			how = ("문지르기 버튼을 누르고 있기" if Game.touch else "클릭 유지 + 마우스로 문지르기") if stain_aim.dist < 2.3 else "조금 더 가까이"
+			how = _use_hint(3) if stain_aim.dist < 2.3 else "조금 더 가까이"
 		h = "오염도 %d%%   ·   %s" % [int((1.0 - max(0.0, st.progress)) * 100), how]
 		live = true
 	elif card == null and aim != null:
@@ -742,34 +752,204 @@ func _update_prompt() -> void:
 			"item":
 				if aim.dist < 2.4:
 					n = aim.obj.def.name
-					h = "집기 버튼으로 살펴보기" if Game.touch else "E  살펴보기     Q  바로 폐기"
+					h = "집기 버튼으로 살펴보기" if _touch_ui() else "%s  살펴보기     %s  바로 폐기" % [Game.btn("use"), Game.btn("trash")]
 			"env":
 				if aim.dist < 2.4:
 					n = aim.obj.def.name
 					var act := "조사하기"
 					if aim.obj.used and aim.obj.def.has("anim"):
 						act = "닫기" if aim.obj.get("open", true) else "열기"
-					h = ("집기 버튼으로 " + act) if Game.touch else ("E  " + act)
+					h = ("집기 버튼으로 " + act) if _touch_ui() else (Game.btn("use") + "  " + act)
 			"door":
 				if aim.dist < 2.6:
 					n = "현관문"
-					h = ("집기 버튼: 작업 종료 · 작업실로" if Game.touch else "E  작업 종료 · 작업실로") if complete else "아직 정리가 남았다"
+					h = ("집기 버튼: 작업 종료 · 작업실로" if _touch_ui() else Game.btn("use") + "  작업 종료 · 작업실로") if complete else "아직 정리가 남았다"
 			"stain":
 				var st: Stain = aim.obj
 				if not st.done and aim.dist < 2.9:
 					n = st.def.name
-					var how := "분무기  ·  스크러버" if Game.touch else "2 분무기  ·  3 스크러버"
+					var how := _tools_hint()
 					if tool == 2:
-						how = "뿌리기 버튼을 누르고 있기" if Game.touch else "클릭 유지: 소독약 분사"
+						how = _use_hint(2)
 					elif tool == 3:
-						how = ("문지르기 버튼을 누르고 있기" if Game.touch else "클릭 유지 + 마우스로 문지르기") if aim.dist < 2.2 else "조금 더 가까이"
+						how = _use_hint(3) if aim.dist < 2.2 else "조금 더 가까이"
 					h = "오염도 %d%%   ·   %s" % [int((1.0 - max(0.0, st.progress)) * 100), how]
 		live = n != ""
 	H_.pname.text = n
 	H_.phint.text = h
+	H_.pname.add_theme_font_size_override("font_size", Game.ts(19))
+	H_.phint.add_theme_font_size_override("font_size", Game.ts(15))
 	if H_.cross.live != live:
 		H_.cross.live = live
 		H_.cross.queue_redraw()
+
+
+## 터치 버튼으로 안내할지 (터치 기기에서도 게임패드를 쓰는 중이면 패드 버튼으로)
+func _touch_ui() -> bool:
+	return Game.touch and not Game.pad_mode
+
+
+func _tools_hint() -> String:
+	if _touch_ui():
+		return "분무기  ·  스크러버"
+	if Game.pad_mode:
+		return "LB · RB  도구 바꾸기"
+	return "%s 분무기  ·  %s 스크러버" % [Game.key_name("spray"), Game.key_name("scrub")]
+
+
+func _use_hint(t_: int) -> String:
+	if _touch_ui():
+		return "뿌리기 버튼을 누르고 있기" if t_ == 2 else "문지르기 버튼을 누르고 있기"
+	if Game.pad_mode:
+		return "RT 누르고 있기: 소독약 분사" if t_ == 2 else "RT 누른 채 오른쪽 스틱으로 문지르기"
+	return "클릭 유지: 소독약 분사" if t_ == 2 else "클릭 유지 + 마우스로 문지르기"
+
+
+## 화면 아래 도구 줄 · 분류표의 키 이름을 지금 키(또는 게임패드)에 맞춘다
+func refresh_hints() -> void:
+	if not H_.has("tools"):
+		return
+	var names := ["손", "소독 분무기", "스크러버"]
+	for i in 3:
+		var l: Label = H_.tools[i]
+		if Game.pad_mode:
+			l.text = ["LB  ", "", ""][i] + names[i] + ["", "", "  RB"][i]
+		else:
+			l.text = "%s  %s" % [Game.key_name(["hand", "spray", "scrub"][i]), names[i]]
+	H_.inv.text = Game.btn("inv") + "  보관함"
+	H_.crouch.text = Game.btn("crouch") + "  숙이기"
+	H_.toolbar.visible = not _touch_ui()
+	var rows: Array
+	if _touch_ui():
+		rows = ["보관 · 폐기 · 내려놓기 중에 고른다", "", ""]
+	elif Game.pad_mode:
+		rows = ["A     보관함에 넣기", "X     폐기", "B     내려놓기"]
+	else:
+		rows = ["왼쪽 클릭 · %s     보관함에 넣기" % Game.key_name("use"), "%s     폐기" % Game.key_name("trash"), "오른쪽 클릭 · %s     내려놓기" % Game.key_name("drop")]
+	for i in 3:
+		H_.ckeys[i].text = rows[i]
+		H_.ckeys[i].visible = rows[i] != ""
+	if not flash_on:
+		H_.flash.text = "손전등 꺼짐 (%s)" % Game.btn("flash")
+
+
+# ───────────────────────────── 이어 하기 (저장 · 되살리기)
+## 지금 현장 모습: 서 있는 곳 · 보는 방향 · 도구 · 손전등 · 연 서랍 · 켠 불 · 닦다 만 얼룩
+func snapshot() -> Dictionary:
+	var env_s := []
+	for en in envs:
+		env_s.append([1 if en.used else 0, 1 if en.get("open", true) else 0])
+	var light_s := []
+	for L in lights:
+		light_s.append(1 if L.on else 0)
+	var dirt := {}
+	for st in stains:
+		if st.done or S.stains.has(st.def.id) or st.progress <= 0.001:
+			continue
+		var b := PackedByteArray()
+		b.resize(st.dirt.size())
+		for i in st.dirt.size():
+			b[i] = int(clamp(st.dirt[i], 0.0, 1.0) * 255.0)
+		dirt[st.def.id] = Marshalls.raw_to_base64(b)
+	return {"pos": [snappedf(player.position.x, 0.001), snappedf(player.position.z, 0.001)], "yaw": snappedf(yaw, 0.001), "pitch": snappedf(pitch, 0.001), "tool": tool, "flash": flash_on, "crouch": crouch_toggle, "envs": env_s, "lights": light_s, "dirt": dirt, "hint_said": hint_said, "first_item": first_item_hint}
+
+
+static func _n(v, def: float) -> float:
+	return float(v) if (v is float or v is int) else def
+
+
+## 저장해 둔 현장 모습으로 되돌린다 (setup 다음에 부른다). 이상한 값은 건너뛴다
+func restore(d: Dictionary) -> void:
+	var p = d.get("pos")
+	if p is Array and p.size() == 2:
+		player.position = Vector3(clamp(_n(p[0], R.spawn[0]), -W / 2.0 + 0.3, W / 2.0 - 0.3), 0, clamp(_n(p[1], R.spawn[1]), -D / 2.0 + 0.3, D / 2.0 - 0.3))
+	yaw = _n(d.get("yaw"), yaw)
+	pitch = clamp(_n(d.get("pitch"), pitch), -1.45, 1.45)
+	player.rotation.y = yaw
+	head.rotation.x = pitch
+	select_tool(int(clamp(_n(d.get("tool"), 1.0), 1.0, 3.0)), true)
+	if d.get("flash", true) == false:
+		flash_on = false
+		flash.light_energy = 0.0
+		H_.flash.text = "손전등 꺼짐 (%s)" % Game.btn("flash")
+	crouch_toggle = d.get("crouch", false) == true and not Game.settings.get("crouch_hold", true)
+	hint_said = d.get("hint_said", false) == true
+	first_item_hint = d.get("first_item", false) == true
+	# 켜고 끈 불
+	var ls = d.get("lights", [])
+	if ls is Array:
+		for i in min(ls.size(), lights.size()):
+			var L = lights[i]
+			if _n(ls[i], 1.0) == 0.0 and L.on:
+				L.on = false
+				L.light.light_energy = 0.0
+				var ring := find_child("ring", true, false) as MeshInstance3D
+				if ring and L.name == "ring":
+					(ring.material_override as StandardMaterial3D).emission_energy_multiplier = 0.0
+	# 연 서랍 · 문 · 가방: 움직임 없이 바로 그 상태로
+	var es = d.get("envs", [])
+	if es is Array:
+		for i in min(es.size(), envs.size()):
+			var e = es[i]
+			if e is Array and e.size() == 2 and _n(e[0], 0.0) == 1.0:
+				_restore_env(envs[i], _n(e[1], 1.0) == 1.0)
+	# 분류한 물건은 치운 상태로
+	for it in items:
+		if S.sorted.has(it.def.id):
+			it.state = "gone"
+			it.shape.disabled = true
+			it.root.visible = false
+	# 얼룩: 다 닦은 건 없애고, 닦다 만 건 그만큼 옅게
+	var dirt = d.get("dirt", {})
+	for st in stains:
+		if S.stains.has(st.def.id):
+			st.done = true
+			st.progress = 1.0
+			st.node.visible = false
+			st.dead = true
+			st.body.process_mode = Node.PROCESS_MODE_DISABLED
+			for c in st.body.get_children():
+				c.disabled = true
+		elif dirt is Dictionary and dirt.get(st.def.id) is String:
+			var b := Marshalls.base64_to_raw(dirt[st.def.id])
+			if b.size() == st.dirt.size():
+				for i in b.size():
+					st.dirt[i] = min(st.dirt[i], b[i] / 255.0)
+				if st.update_progress():
+					_stain_done(st)
+				else:
+					st.render()
+	var c := _counts()
+	complete = c.sorted == c.total and c.sdone == c.stotal
+	_update_hud()
+
+
+func _restore_env(en, open: bool) -> void:
+	var d: Dictionary = en.def
+	en.used = true
+	en.open = open
+	if d.has("anim"):
+		en.base = {}
+		for a in d.anim:
+			var o := find_child(a.name, true, false) as Node3D
+			if o == null:
+				continue
+			en.base[a.name] = [o.position, o.rotation.y]
+			if open:
+				if a.has("move"):
+					o.position += Vector3(a.move[0], a.move[1], a.move[2])
+				if a.has("rotY"):
+					o.rotation.y += deg_to_rad(a.rotY)
+	elif d.has("reveal"):
+		en.disabled = true
+		en.shape.disabled = true
+	if d.has("reveal"):
+		for it in items:
+			if it.def.id == d.reveal and not S.sorted.has(it.def.id):
+				it.hidden = not open
+				it.root.visible = open
+				it.shape.disabled = not open
+				it.root.position = it.base.origin + _reveal_offset(it, open)
 
 
 # ───────────────────────────── 입력
@@ -800,21 +980,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			select_tool((tool + 1) % 3 + 1)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		match event.physical_keycode:
-			KEY_1: select_tool(1)
-			KEY_2: select_tool(2)
-			KEY_3: select_tool(3)
-			KEY_E: interact()
-			KEY_Q: quick_trash()
-			KEY_X, KEY_BACKSPACE:
-				if card != null:
-					card_action("cancel")
-			KEY_F: toggle_flash()
-			KEY_I, KEY_TAB: Game.open_inventory()
-			KEY_C, KEY_CTRL:
-				# 숙이기 '한 번씩': 누를 때마다 숙이기 · 일어서기 (웹은 Ctrl 대신 C)
-				if not Game.settings.get("crouch_hold", true) and (event.physical_keycode == KEY_C or not OS.has_feature("web")):
-					crouch_toggle = not crouch_toggle
+		# 키는 설정 → 조작 → 키 바꾸기에서 바꾼 대로
+		if Game.key_is(event, "hand"):
+			select_tool(1)
+		elif Game.key_is(event, "spray"):
+			select_tool(2)
+		elif Game.key_is(event, "scrub"):
+			select_tool(3)
+		elif Game.key_is(event, "use"):
+			interact()
+		elif Game.key_is(event, "trash"):
+			quick_trash()
+		elif Game.key_is(event, "drop"):
+			if card != null:
+				card_action("cancel")
+		elif Game.key_is(event, "flash"):
+			toggle_flash()
+		elif Game.key_is(event, "inv"):
+			Game.open_inventory()
+		elif Game.key_is(event, "crouch"):
+			# 숙이기 '한 번씩': 누를 때마다 숙이기 · 일어서기
+			if not Game.settings.get("crouch_hold", true):
+				crouch_toggle = not crouch_toggle
 
 
 func look(rel: Vector2) -> void:
@@ -861,7 +1048,7 @@ func toggle_flash() -> void:
 	flash_on = not flash_on
 	flash.light_energy = FLASH_E if flash_on else 0.0
 	Sfx.play("flick", 0.6)
-	H_.flash.text = "" if flash_on else "손전등 꺼짐 (F)"
+	H_.flash.text = "" if flash_on else "손전등 꺼짐 (%s)" % Game.btn("flash")
 
 
 func interact() -> void:
@@ -890,7 +1077,7 @@ func quick_trash() -> void:
 		return
 	var it = aim.obj
 	if it.def.kind == "clue":
-		Game.say("(이건 그냥 버릴 물건이 아니다. 살펴보자. [E])", 2.6)
+		Game.say("(이건 그냥 버릴 물건이 아니다. 살펴보자. [%s])" % Game.btn("use"), 2.6)
 		Sfx.play("error", 0.6)
 		return
 	sort_item(it, false)
@@ -905,6 +1092,8 @@ func open_card(it) -> void:
 	it.liftable = it.radius < 0.32
 	H_.cname.text = it.def.name
 	H_.cdesc.text = it.def.get("desc", "")
+	H_.cname.add_theme_font_size_override("font_size", Game.ts(27))
+	H_.cdesc.add_theme_font_size_override("font_size", Game.ts(17))
 	H_.cmsg.text = ""
 	H_.card.visible = true
 	H_.card.modulate.a = 0.0
@@ -950,6 +1139,7 @@ func sort_item(it, keep: bool) -> void:
 		S.err.lost_keep += 1
 		Game.say("(…방금 그건, 남겨 둘 걸 그랬나.)", 3.2)
 	Sfx.play("keep" if keep else "trash", 0.7)
+	Game.mark_run()
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(it.root, "scale", Vector3.ONE * 0.01, 0.35)
 	tw.tween_property(it.root, "position:y", it.root.position.y - 0.4, 0.35)
@@ -1012,6 +1202,7 @@ func take_out(it) -> void:
 				it.root.visible = false
 				it.shape.disabled = true
 	complete = false
+	Game.mark_run()
 	_update_hud()
 
 
@@ -1079,6 +1270,7 @@ static func _subj_particle(word: String) -> String:
 
 func _stain_done(st: Stain) -> void:
 	S.stains[st.def.id] = 1
+	Game.mark_run()
 	Game.toast(st.def.name + " 제거 완료")
 	Sfx.play("done", 0.5)
 	_update_hud()
@@ -1093,6 +1285,7 @@ func use_env(en) -> void:
 		return
 	Game.note(d.name, d.text)
 	Sfx.play("click", 0.6)
+	Game.mark_run()
 	if d.has("clue"):
 		Game.add_clue(d.clue)
 	if not en.used:
@@ -1134,6 +1327,7 @@ func use_env(en) -> void:
 func _swing_env(en, open: bool, first := false) -> void:
 	var d: Dictionary = en.def
 	en.open = open
+	Game.mark_run()
 	Sfx.play("drawer", 0.8 if open else 0.6, 1.0 if open else 0.85)
 	for a in d.anim:
 		var o := find_child(a.name, true, false) as Node3D
@@ -1234,23 +1428,22 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	S.t1 += dt
 	var inp := Vector2.ZERO
-	if true:
-		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
-			inp.y += 1
-		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
-			inp.y -= 1
-		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
-			inp.x += 1
-		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
-			inp.x -= 1
-	inp += Vector2(tmove.x, -tmove.y)
+	if Game.key_held("fwd"):
+		inp.y += 1
+	if Game.key_held("back"):
+		inp.y -= 1
+	if Game.key_held("right"):
+		inp.x += 1
+	if Game.key_held("left"):
+		inp.x -= 1
+	inp += Vector2(tmove.x, -tmove.y) + padmove
 	inp = inp.limit_length(1.0)
 	if Game.touch and using and tool == 3 and card == null:
 		scrub_motion += 700.0 * dt
 	player.rotation.y = yaw
 	head.rotation.x = pitch
 	var b := player.global_transform.basis
-	var hold_key := Input.is_physical_key_pressed(KEY_C) or (not OS.has_feature("web") and Input.is_physical_key_pressed(KEY_CTRL))
+	var hold_key := Game.key_held("crouch")
 	var want_crouch: bool = crouch_toggle or (Game.settings.get("crouch_hold", true) and hold_key)
 	crouch = move_toward(crouch, 1.0 if want_crouch else 0.0, dt * 5.0)
 	var target := (-b.z * inp.y + b.x * inp.x) * WALK * (1.0 - 0.45 * crouch)
@@ -1299,8 +1492,10 @@ func _physics_process(dt: float) -> void:
 				scrub_on = 0.2 + motion * 0.25
 				if f < 0.08 and not no_foam_warned.has(st.def.id) and st.progress < 0.5:
 					no_foam_warned[st.def.id] = true
-					Game.say("(잘 안 닦인다. 분무기로 소독약을 먼저 뿌리자.)" if Game.touch else "(잘 안 닦인다. [2] 소독약을 먼저 뿌리자.)", 2.6)
+					Game.say("(잘 안 닦인다. 분무기로 소독약을 먼저 뿌리자.)" if _touch_ui() or Game.pad_mode else "(잘 안 닦인다. [%s] 소독약을 먼저 뿌리자.)" % Game.key_name("spray"), 2.6)
 	scrub_motion = 0.0
+	if using or moving > 0.2:
+		Game.mark_run()
 	Sfx.set_loop("spray", spray_on)
 	Sfx.set_loop("scrub", scrub_on)
 	for st in stains:
@@ -1548,6 +1743,7 @@ func build_background(e: Dictionary, state: Dictionary) -> void:
 	if await _bg_pause():
 		return
 	_build_envs()
+	_build_decor()
 	_build_lights()
 	_build_player()
 	flash.light_energy = 0.0
@@ -1596,3 +1792,189 @@ func _preview_cam(dt: float) -> void:
 	_update_lights()
 	for st in stains:
 		st.tick(dt)
+
+
+# ───────────────────────────── 벽 장식 (1.5.0)
+## 벽에 붙인 종이: 벽 그림에 그려 넣지 않고 실제 종이로 붙인다. 문 · 창 · 가구 · 스위치 · 콘센트 · 벽 얼룩 · 벽에 건 유품을
+## 피해서 자리를 잡고, 종이끼리도 겹치지 않는다. 장마다 [장 수]
+const DECOR_SHEETS := {5: 20}
+
+
+## 벽 i의 기준: [가운데(바닥), 벽을 따라가는 방향, 방 안쪽 방향, 길이]
+func _wall_basis(i: int) -> Array:
+	match i:
+		0: return [Vector3(0, 0, -D / 2.0), Vector3(1, 0, 0), Vector3(0, 0, 1), W]
+		1: return [Vector3(0, 0, D / 2.0), Vector3(-1, 0, 0), Vector3(0, 0, -1), W]
+		2: return [Vector3(-W / 2.0, 0, 0), Vector3(0, 0, -1), Vector3(1, 0, 0), D]
+	return [Vector3(W / 2.0, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0), D]
+
+
+## 벽에 가까운 상자 모서리 여덟 개를 그 벽의 (따라가는 좌표, 높이) 사각형으로
+func _wall_rect_of(corners: Array, wb: Array, near: float, margin: float) -> Rect2:
+	var c0: Vector3 = wb[0]
+	var al: Vector3 = wb[1]
+	var nn: Vector3 = wb[2]
+	var dmin := 99.0
+	var u0 := 99.0
+	var u1 := -99.0
+	var y0 := 99.0
+	var y1 := -99.0
+	for p in corners:
+		var q: Vector3 = p - c0
+		dmin = minf(dmin, q.dot(nn))
+		u0 = minf(u0, q.dot(al))
+		u1 = maxf(u1, q.dot(al))
+		y0 = minf(y0, p.y)
+		y1 = maxf(y1, p.y)
+	if dmin > near:
+		return Rect2()
+	return Rect2(u0 - margin, y0 - margin, u1 - u0 + margin * 2.0, y1 - y0 + margin * 2.0)
+
+
+static func _box_corners(xf: Transform3D, he: Vector3) -> Array:
+	var out := []
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				out.append(xf * Vector3(he.x * sx, he.y * sy, he.z * sz))
+	return out
+
+
+func _mesh_corners(root: Node3D) -> Array:
+	var out := []
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		if m.has_meta("uv_only"):
+			continue
+		var a: AABB = m.get_aabb()
+		out.append_array(_box_corners(m.global_transform * Transform3D(Basis(), a.get_center()), a.size / 2.0))
+	return out
+
+
+## 벽마다 막힌 곳 (가구 · 문 · 창 · 설비 · 벽 얼룩 · 벽 가까운 유품)
+func _wall_blocks() -> Array:
+	var blocks := [[], [], [], []]
+	var boxes := []
+	for c in get_children():
+		if not (c is Node3D):
+			continue
+		if c.has_meta("furn"):
+			var nodes: Array = c.find_children("*", "Node3D", true, false)
+			nodes.append(c)
+			for n in nodes:
+				if n.has_meta("solids"):
+					for s in n.get_meta("solids"):
+						boxes.append(_box_corners((n as Node3D).global_transform * (s[0] as Transform3D), (s[1] as Vector3) / 2.0))
+			boxes.append(_mesh_corners(c))
+		elif c.has_meta("fixture"):
+			boxes.append(_mesh_corners(c))
+	for it in items:
+		boxes.append(_mesh_corners(it.root))
+	for i in 4:
+		var wb := _wall_basis(i)
+		for cs in boxes:
+			if cs.is_empty():
+				continue
+			var r := _wall_rect_of(cs, wb, 0.4, 0.05)
+			if r.size.x > 0.0:
+				blocks[i].append(r)
+		# 문 · 창 구멍 (문틀 · 창틀까지 넉넉히)
+		var hole := _wall_hole(i)
+		if hole.size.x > 0.0:
+			blocks[i].append(Rect2(hole.position.x - 0.14, hole.position.y + H / 2.0 - 0.14, hole.size.x + 0.28, hole.size.y + 0.28))
+	# 벽 얼룩은 닦아야 하므로 가리지 않는다
+	for sd in R.stains:
+		var wi: int = {"wallN": 0, "wallS": 1, "wallW": 2, "wallE": 3}.get(String(sd.surf), -1)
+		if wi < 0:
+			continue
+		var wb := _wall_basis(wi)
+		var p := Vector3(sd.pos[0], sd.pos[1], sd.pos[2])
+		var u: float = (p - (wb[0] as Vector3)).dot(wb[1])
+		blocks[wi].append(Rect2(u - sd.size[0] / 2.0 - 0.06, p.y - sd.size[1] / 2.0 - 0.06, sd.size[0] + 0.12, sd.size[1] + 0.12))
+	return blocks
+
+
+func _build_decor() -> void:
+	var n: int = DECOR_SHEETS.get(int(ep.no), 0)
+	if n <= 0:
+		return
+	var blocks := _wall_blocks()
+	var placed := [[], [], [], []]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(ep.no) * 7717
+	var total := 2.0 * (W + D)
+	var mats := []
+	for k in 6:
+		mats.append(Build.tmat("sketch_sheet%d" % k, 0.92))
+	var tape := Build.mat(0xe6dcae, 0.55, 0.0, {"alpha": 0.78})
+	var g := Node3D.new()
+	g.name = "decor"
+	add_child(g)
+	var count := 0
+	for tries in n * 40:
+		if count >= n:
+			break
+		# 벽 고르기: 길이에 비례
+		var pick := rng.randf() * total
+		var wi := 0
+		for i in 4:
+			var L: float = W if i < 2 else D
+			if pick < L:
+				wi = i
+				break
+			pick -= L
+		var wb := _wall_basis(wi)
+		var L: float = wb[3]
+		var land := rng.randf() < 0.3
+		var sc := rng.randf_range(0.86, 1.0)
+		var sw := (0.297 if land else 0.21) * sc
+		var sh := (0.21 if land else 0.297) * sc
+		var ang := rng.randf_range(-0.06, 0.06)
+		var bw := absf(cos(ang)) * sw + absf(sin(ang)) * sh
+		var bh := absf(sin(ang)) * sw + absf(cos(ang)) * sh
+		var u := rng.randf_range(-L / 2.0 + 0.08 + bw / 2.0, L / 2.0 - 0.08 - bw / 2.0)
+		var y := rng.randf_range(0.95 + bh / 2.0, H - 0.22 - bh / 2.0)
+		var rect := Rect2(u - bw / 2.0, y - bh / 2.0, bw, bh)
+		var ok := true
+		for b in blocks[wi]:
+			if (b as Rect2).intersects(rect):
+				ok = false
+				break
+		if ok:
+			for b in placed[wi]:
+				if (b as Rect2).grow(0.02).intersects(rect):
+					ok = false
+					break
+		if not ok:
+			continue
+		placed[wi].append(rect)
+		var al: Vector3 = wb[1]
+		var nn: Vector3 = wb[2]
+		var basis := Basis(al, Vector3.UP, nn).rotated(nn, ang)
+		var center: Vector3 = (wb[0] as Vector3) + al * u + Vector3(0, y, 0) + nn * (0.004 + 0.0006 * count)
+		_sheet(g, sw, sh, mats[count % 6], Transform3D(basis, center), rng)
+		# 테이프: 위 가운데 한 줄, 가끔 위 두 귀퉁이
+		var tapes := [Vector2(0, sh / 2.0 - 0.004)] if rng.randf() < 0.6 else [Vector2(-sw / 2.0 + 0.02, sh / 2.0 - 0.006), Vector2(sw / 2.0 - 0.02, sh / 2.0 - 0.006)]
+		for tp in tapes:
+			var q := QuadMesh.new()
+			q.size = Vector2(0.052, 0.019)
+			var t := Build.mi(g, q, tape, Vector3.ZERO)
+			t.transform = Transform3D(basis.rotated(nn, rng.randf_range(-0.12, 0.12)), center + basis * Vector3(tp.x, tp.y, 0.0012))
+			t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		count += 1
+
+
+## 종이 한 장: 벽에 붙은 윗변은 평평하고 아래 귀가 살짝 들린다
+func _sheet(g: Node3D, w: float, h: float, m: Material, xf: Transform3D, rng: RandomNumberGenerator) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h)
+	q.subdivide_width = 4
+	q.subdivide_depth = 6
+	var lift := rng.randf_range(0.004, 0.014)
+	var tw := rng.randf_range(-1.0, 1.0)
+	var mesh := Build.deformed(q, func(v):
+		var t: float = clampf(0.5 - v.y / h, 0.0, 1.0)
+		var s: float = v.x / (w / 2.0)
+		return Vector3(v.x, v.y, lift * t * t * (0.6 + 0.4 * absf(s + tw * 0.4))))
+	var mi := Build.mi(g, mesh, m, Vector3.ZERO)
+	mi.transform = xf
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
