@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-onAP0aOoAj/nZswmebc8QVn9iAl5LzvEKx8T9RVP6dY='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IPtMbwAUZUMNJ0CM1znlkkFZzjRzRojJCvnsJ4ZJtQ0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="마지막 방 — 버전마다 바뀐 점과 다시 만든 모델의 전후 사진.">
 <meta name="theme-color" content="#14110f">
@@ -124,6 +124,22 @@ h1 { font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 5.5vw, 
 }
 .cmp[data-mode="slide"] .range { display: block; }
 
+/* 장별 소품 모음 */
+.props { margin-top: 44px; }
+.ep-tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 14px; }
+.ep-tabs button {
+  font-family: var(--sans); font-weight: 700; font-size: 14px; cursor: pointer;
+  background: var(--paper-2); color: #4a423a; border: 1px solid var(--paper-edge);
+  padding: 8px 14px 7px; min-height: 40px;
+}
+.ep-tabs button span { font-weight: 400; margin-left: 6px; }
+.ep-tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: inset 0 -3px 0 var(--red); }
+.sheet { margin: 12px 0 0; }
+.sheet img { width: 100%; border: 1px solid var(--hair); background: #0b0908; }
+.sheet figcaption { margin-top: 6px; font-size: 13px; color: var(--text-dim); }
+.props .cmp-foot { margin-top: 14px; }
+@media (max-width: 560px) { .ep-tabs button span { display: none; } }
+
 /* 지난 소식 */
 .older { padding: 56px 0 64px; }
 .sec-title { font-family: var(--serif); font-weight: 800; font-size: 26px; color: var(--bright); margin: 0 0 14px; }
@@ -176,25 +192,44 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
     <h1>업데이트 소식</h1>
     <p class="sub">버전마다 바뀐 점을 모았어요. 게임을 켜면 새 버전이 있는지 확인하고 알려 드려요.</p>
   </div>
-  <article class="latest" id="v1-5-0">
-    <div class="ver-head"><span class="ver-no">1.5.0</span><span class="ver-date">2026. 11. 29.</span><span class="stamp">최신</span></div>
-    <h2 class="ver-title">이어 하기 · 게임패드 · 기록 보관소가 생겼어요</h2>
+  <article class="latest" id="v1-5-1">
+    <div class="ver-head"><span class="ver-no">1.5.1</span><span class="ver-date">2026. 11. 30.</span><span class="stamp">최신</span></div>
+    <h2 class="ver-title">새 원피스와 위생복을 더 자세하게 만들었어요</h2>
     <ul class="ver-items">
-      <li>하던 의뢰가 저절로 저장돼요. 의뢰 목록으로 나가거나 게임을 꺼도, 처음 화면에서 그 의뢰를 고르고 '이어 하기'를 누르면 하던 곳에서 다시 시작해요. 닦던 얼룩, 열어 둔 서랍, 서 있던 자리까지 그대로예요.</li>
-      <li>다른 창을 보거나 휴대폰에서 앱을 나가면 현장이 저절로 멈추고 저장돼요. 설정 → 조작에서 끌 수 있어요.</li>
-      <li>게임패드로도 할 수 있어요. 현장에서는 스틱으로 걷고 둘러보고, 메뉴에서는 왼쪽 스틱으로 화살표를 움직여 A로 눌러요.</li>
-      <li>설정에 '글자' 쪽이 생겼어요. 글자 크기, 자막이 화면에 머무는 시간, 자막 바탕의 진하기를 고를 수 있어요.</li>
-      <li>설정 → 조작 → 키 바꾸기에서 동작마다 쓸 키를 바꿀 수 있어요.</li>
-      <li>처음 화면의 '기록 보관소'에서 끝낸 의뢰의 의뢰서, 사건 재구성, 고인의 편지, 결말, 모은 단서를 다시 읽을 수 있어요.</li>
-      <li>끝낸 의뢰는 '사건 재구성만 다시 하기'로 추리와 편지 선택만 다시 해 볼 수 있어요. 등급과 점수는 그대로 남아요.</li>
-      <li>개어 쌓은 이불, 게이밍 의자, 여행 가방, 식판, 옷걸이에 건 옷, 삼각김밥, 샐러드, 개어 둔 옷 같은 물건을 새로 만들었어요.</li>
-      <li>5장 벽에 붙은 그림은 진짜 종이로 바꿔 문과 창문, 가구를 피해 붙였고, 2장 벽의 물 자국은 자연스럽게 번진 모양으로 바꿨어요.</li>
-      <li>침대가 벽에 묻히거나, 휴대폰 · 스케치북 같은 물건이 이불과 베개에 파묻히거나, 콘센트가 침대에 가려지던 곳을 모두 고쳤어요.</li>
-      <li>처음 화면에 '다른 앱'을 넣었어요. 은율이 만든 다른 앱과 게임으로 바로 갈 수 있어요.</li>
+      <li>새 원피스에 둥근 흰 깃, 진주 단추, 벨트와 금색 버클, 치마 주름을 넣고, 접힌 자국을 또렷하게 했어요.</li>
+      <li>위생복에 셔츠 깃과 단추 앞섶, 앞으로 접어 내린 소매와 고무 소맷단을 넣었어요. 소매에 묻은 밀가루도 보여요.</li>
+      <li>위생모는 고무줄 테두리로 주름이 모인 부직포 모자로 바꿨어요.</li>
+      <li>원피스 가격표 한쪽과 위생복 이름표 글자가 옷감에 파묻혀 잘려 보이던 것을 고쳤어요.</li>
     </ul>
+    <section class="props" aria-labelledby="propsTitle">
+    <h3 class="cmp-title" id="propsTitle">장별 소품 모음</h3>
+    <p class="cmp-note">다섯 장에 놓이는 유품과 쓰레기를 장마다 한 장에 모았어요. 칸 아래에 게임 속 이름을 적었고, 같은 물건이 여러 개면 ×개수로 표시했어요. 4장 위생복과 5장 새 원피스는 1.5.1에서 새로 다듬은 모습이에요. 사진을 누르면 크게 열려요.</p>
+    <div class="ep-tabs" role="tablist" aria-label="장 고르기"><button type="button" role="tab" id="pt1" aria-controls="pp1" aria-selected="true">1장<span>합격 통보</span></button><button type="button" role="tab" id="pt2" aria-controls="pp2" aria-selected="false">2장<span>겨울 통장</span></button><button type="button" role="tab" id="pt3" aria-controls="pp3" aria-selected="false">3장<span>필터</span></button><button type="button" role="tab" id="pt4" aria-controls="pp4" aria-selected="false">4장<span>편도</span></button><button type="button" role="tab" id="pt5" aria-controls="pp5" aria-selected="false">5장<span>닫힌 문</span></button></div>
+    <figure class="sheet" id="pp1" role="tabpanel" aria-labelledby="pt1">
+      <a href="img/news/props/ep1.jpg"><img src="img/news/props/ep1.jpg" width="1800" height="1696" loading="lazy" decoding="async" alt="1장 합격 통보의 소품 17종을 한 장에 모은 사진"></a>
+      <figcaption>1장 · 합격 통보 — 고시원 307호 · 소품 17종 24개</figcaption>
+    </figure>
+    <figure class="sheet" id="pp2" role="tabpanel" aria-labelledby="pt2">
+      <a href="img/news/props/ep2.jpg"><img src="img/news/props/ep2.jpg" width="1800" height="1696" loading="lazy" decoding="async" alt="2장 겨울 통장의 소품 18종을 한 장에 모은 사진"></a>
+      <figcaption>2장 · 겨울 통장 — 반지하 B01호 · 소품 18종 24개</figcaption>
+    </figure>
+    <figure class="sheet" id="pp3" role="tabpanel" aria-labelledby="pt3">
+      <a href="img/news/props/ep3.jpg"><img src="img/news/props/ep3.jpg" width="1800" height="1696" loading="lazy" decoding="async" alt="3장 필터의 소품 18종을 한 장에 모은 사진"></a>
+      <figcaption>3장 · 필터 — 오피스텔 1203호 · 소품 18종 23개</figcaption>
+    </figure>
+    <figure class="sheet" id="pp4" role="tabpanel" aria-labelledby="pt4">
+      <a href="img/news/props/ep4.jpg"><img src="img/news/props/ep4.jpg" width="1800" height="1696" loading="lazy" decoding="async" alt="4장 편도의 소품 16종을 한 장에 모은 사진"></a>
+      <figcaption>4장 · 편도 — 공단 원룸 202호 · 소품 16종 19개</figcaption>
+    </figure>
+    <figure class="sheet" id="pp5" role="tabpanel" aria-labelledby="pt5">
+      <a href="img/news/props/ep5.jpg"><img src="img/news/props/ep5.jpg" width="1800" height="1696" loading="lazy" decoding="async" alt="5장 닫힌 문의 소품 17종을 한 장에 모은 사진"></a>
+      <figcaption>5장 · 닫힌 문 — 아파트 9층, 지현의 방 · 소품 17종 20개</figcaption>
+    </figure>
+    <p class="cmp-foot">게임 파일에서 물건을 하나씩 불러와 같은 조명으로 찍었어요. 칸마다 물건 크기에 맞춰 확대해서, 칸끼리 실제 크기는 서로 달라요.</p>
+  </section>
     <section class="cmp" data-mode="side" aria-labelledby="cmpTitle">
     <h3 class="cmp-title" id="cmpTitle">다시 만든 모델 전후</h3>
-    <p class="cmp-note">두 버전을 같은 각도, 같은 조명으로 찍었어요. 왼쪽이 1.4.4, 오른쪽이 1.5.0이에요. '겹쳐서 밀기'를 고르면 한 장 위에서 좌우로 끌어 비교할 수 있어요.</p>
+    <p class="cmp-note">1.5.0과 1.5.1에서 다시 만든 물건을 1.4.4와 같은 각도, 같은 조명으로 찍었어요. 왼쪽이 1.4.4, 오른쪽이 지금 버전 1.5.1이에요. '겹쳐서 밀기'를 고르면 한 장 위에서 좌우로 끌어 비교할 수 있어요.</p>
     <div class="cmp-bar">
       <div class="switch" role="group" aria-label="보는 방식"><button type="button" data-mode="side" aria-pressed="true">나란히</button><button type="button" data-mode="slide" aria-pressed="false">겹쳐서 밀기</button></div>
       <nav class="cmp-nav" aria-label="전후 사진 구역"><a href="#c-furniture">가구</a><a href="#c-items">유품 · 쓰레기</a><a href="#c-walls">벽</a><a href="#c-overlap">겹침 고친 곳</a></nav>
@@ -207,7 +242,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>번들거리는 고무 덩어리 같던 이불을 천 이불로 바꿨어요. 누빔 자국과 접힌 옆면이 생겼어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/futons.jpg" width="720" height="720" loading="lazy" decoding="async" alt="이불 더미, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/futons.jpg" width="720" height="720" loading="lazy" decoding="async" alt="이불 더미, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/futons.jpg" width="720" height="720" loading="lazy" decoding="async" alt="이불 더미, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="이불 더미 전후 경계 위치">
       </article>
@@ -216,7 +251,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>네모난 등받이를 날개 달린 모양으로 바꾸고, 머리 받침과 좌석 옆 빨간 줄을 넣었어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/chair-front.jpg" width="720" height="720" loading="lazy" decoding="async" alt="게이밍 의자 · 앞, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/chair-front.jpg" width="720" height="720" loading="lazy" decoding="async" alt="게이밍 의자 · 앞, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/chair-front.jpg" width="720" height="720" loading="lazy" decoding="async" alt="게이밍 의자 · 앞, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="게이밍 의자 · 앞 전후 경계 위치">
       </article>
@@ -225,7 +260,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>납작한 판이던 뒤판을 둥근 플라스틱 덮개로 바꿨어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/chair-back.jpg" width="720" height="720" loading="lazy" decoding="async" alt="게이밍 의자 · 뒤, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/chair-back.jpg" width="720" height="720" loading="lazy" decoding="async" alt="게이밍 의자 · 뒤, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/chair-back.jpg" width="720" height="720" loading="lazy" decoding="async" alt="게이밍 의자 · 뒤, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="게이밍 의자 · 뒤 전후 경계 위치">
       </article>
@@ -234,7 +269,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>바퀴 네 개, 모서리 보호대, 옆 손잡이, 안쪽 X자 고정 끈을 붙였어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/suitcase.jpg" width="720" height="720" loading="lazy" decoding="async" alt="여행 가방, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/suitcase.jpg" width="720" height="720" loading="lazy" decoding="async" alt="여행 가방, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/suitcase.jpg" width="720" height="720" loading="lazy" decoding="async" alt="여행 가방, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="여행 가방 전후 경계 위치">
       </article>
@@ -243,7 +278,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>칸이 그림으로만 그려져 있던 판을 칸막이가 솟은 스테인리스 식판으로 바꾸고, 숟가락과 밥알 · 국물 자국을 넣었어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/trays.jpg" width="720" height="720" loading="lazy" decoding="async" alt="식판, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/trays.jpg" width="720" height="720" loading="lazy" decoding="async" alt="식판, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/trays.jpg" width="720" height="720" loading="lazy" decoding="async" alt="식판, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="식판 전후 경계 위치">
       </article>
@@ -252,7 +287,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>납작한 판이던 소매를 둥근 통으로 만들고 소맷단을 달았어요. 코트에는 깃이 생겼어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/rail.jpg" width="720" height="720" loading="lazy" decoding="async" alt="벽 옷걸이의 옷, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/rail.jpg" width="720" height="720" loading="lazy" decoding="async" alt="벽 옷걸이의 옷, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/rail.jpg" width="720" height="720" loading="lazy" decoding="async" alt="벽 옷걸이의 옷, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="벽 옷걸이의 옷 전후 경계 위치">
       </article>
@@ -261,7 +296,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>걸린 옷 일곱 벌을 모두 같은 방식으로 다시 만들었어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/rack.jpg" width="720" height="720" loading="lazy" decoding="async" alt="옷 행거, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/rack.jpg" width="720" height="720" loading="lazy" decoding="async" alt="옷 행거, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/rack.jpg" width="720" height="720" loading="lazy" decoding="async" alt="옷 행거, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="옷 행거 전후 경계 위치">
       </article>
@@ -274,7 +309,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>네모 상자였던 것을 세모 포장지로 바꾸고 김 띠, 빨간 뜯는 줄, 라벨을 붙였어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/onigiri.jpg" width="720" height="720" loading="lazy" decoding="async" alt="삼각김밥 포장지, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/onigiri.jpg" width="720" height="720" loading="lazy" decoding="async" alt="삼각김밥 포장지, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/onigiri.jpg" width="720" height="720" loading="lazy" decoding="async" alt="삼각김밥 포장지, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="삼각김밥 포장지 전후 경계 위치">
       </article>
@@ -283,7 +318,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>동글동글한 덩어리 잎을 오목하게 휜 잎으로 바꾸고 방울토마토 꼭지와 당근채를 넣었어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/salad.jpg" width="720" height="720" loading="lazy" decoding="async" alt="배달 샐러드, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/salad.jpg" width="720" height="720" loading="lazy" decoding="async" alt="배달 샐러드, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/salad.jpg" width="720" height="720" loading="lazy" decoding="async" alt="배달 샐러드, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="배달 샐러드 전후 경계 위치">
       </article>
@@ -292,25 +327,25 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>네모 판 같던 옷에 어깨선과 눌린 가장자리를 넣었어요. 차이는 작아요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/suit.jpg" width="720" height="720" loading="lazy" decoding="async" alt="면접용 정장, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/suit.jpg" width="720" height="720" loading="lazy" decoding="async" alt="면접용 정장, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/suit.jpg" width="720" height="720" loading="lazy" decoding="async" alt="면접용 정장, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="면접용 정장 전후 경계 위치">
       </article>
       <article class="item" id="c-uniform">
-        <div class="item-head"><h5>위생복</h5><span class="where">4장</span></div>
-        <p>정장과 같은 방식으로 어깨선과 가장자리를 바꿨어요.</p>
+        <div class="item-head"><h5>위생복과 위생모</h5><span class="where">4장</span></div>
+        <p>1.5.1에서 셔츠 깃, 단추 앞섶, 앞으로 접어 내린 소매와 고무 소맷단, 소매에 묻은 밀가루, 주름 잡힌 위생모를 넣었어요. 가슴 이름표 글자가 옷감에 묻혀 잘리던 것도 고쳤어요.</p>
         <div class="pair square">
-          <figure class="shot before"><img src="img/news/old/uniform.jpg" width="720" height="720" loading="lazy" decoding="async" alt="위생복, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/uniform.jpg" width="720" height="720" loading="lazy" decoding="async" alt="위생복, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot before"><img src="img/news/old/uniform.jpg" width="720" height="720" loading="lazy" decoding="async" alt="위생복과 위생모, 1.4.4"><span class="tag">1.4.4 전</span></figure>
+          <figure class="shot after"><img src="img/news/new/uniform.jpg" width="720" height="720" loading="lazy" decoding="async" alt="위생복과 위생모, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
-        <input class="range" type="range" min="0" max="100" value="50" aria-label="위생복 전후 경계 위치">
+        <input class="range" type="range" min="0" max="100" value="50" aria-label="위생복과 위생모 전후 경계 위치">
       </article>
       <article class="item" id="c-dress">
         <div class="item-head"><h5>새 원피스</h5><span class="where">5장</span></div>
-        <p>어깨선을 넣었어요. 대신 전에 있던 세로 접힘 선이 빠졌어요.</p>
+        <p>1.5.1에서 둥근 흰 깃, 진주 단추, 벨트와 금색 버클, 치마 주름을 넣고 접힌 자국을 또렷하게 했어요. 가격표가 옷감에 파묻혀 잘려 보이던 것도 고쳤어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/dress.jpg" width="720" height="720" loading="lazy" decoding="async" alt="새 원피스, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/dress.jpg" width="720" height="720" loading="lazy" decoding="async" alt="새 원피스, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/dress.jpg" width="720" height="720" loading="lazy" decoding="async" alt="새 원피스, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="새 원피스 전후 경계 위치">
       </article>
@@ -319,7 +354,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>모양은 그대로이고 비닐 광택만 줄였어요.</p>
         <div class="pair square">
           <figure class="shot before"><img src="img/news/old/bag.jpg" width="720" height="720" loading="lazy" decoding="async" alt="쓰레기봉투, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/bag.jpg" width="720" height="720" loading="lazy" decoding="async" alt="쓰레기봉투, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/bag.jpg" width="720" height="720" loading="lazy" decoding="async" alt="쓰레기봉투, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="쓰레기봉투 전후 경계 위치">
       </article>
@@ -332,7 +367,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>벽지에 그려져 있던 종이를 지우고 진짜 종이를 붙였어요. 전에는 창문, 에어컨, 달력 위까지 종이가 겹쳐 그려져 있었어요.</p>
         <div class="pair wide">
           <figure class="shot before"><img src="img/news/old/ep5-wall-a.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 벽 그림 · 창문 쪽, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/ep5-wall-a.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 벽 그림 · 창문 쪽, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/ep5-wall-a.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 벽 그림 · 창문 쪽, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="5장 벽 그림 · 창문 쪽 전후 경계 위치">
       </article>
@@ -341,7 +376,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>새 종이는 문, 창문, 가구, 얼룩을 피해서 붙어요.</p>
         <div class="pair wide">
           <figure class="shot before"><img src="img/news/old/ep5-wall-b.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 벽 그림 · 문 쪽, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/ep5-wall-b.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 벽 그림 · 문 쪽, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/ep5-wall-b.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 벽 그림 · 문 쪽, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="5장 벽 그림 · 문 쪽 전후 경계 위치">
       </article>
@@ -350,7 +385,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>동그라미 선처럼 보이던 물 자국을 가장자리가 번진 얼룩으로 바꿨어요.</p>
         <div class="pair wide">
           <figure class="shot before"><img src="img/news/old/ep2-wall-a.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="2장 물 자국 · 창문 쪽, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/ep2-wall-a.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="2장 물 자국 · 창문 쪽, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/ep2-wall-a.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="2장 물 자국 · 창문 쪽, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="2장 물 자국 · 창문 쪽 전후 경계 위치">
       </article>
@@ -359,7 +394,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>문이 있는 벽과 옆 벽도 같은 방식으로 바꿨어요.</p>
         <div class="pair wide">
           <figure class="shot before"><img src="img/news/old/ep2-wall-b.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="2장 물 자국 · 문 쪽, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/ep2-wall-b.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="2장 물 자국 · 문 쪽, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/ep2-wall-b.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="2장 물 자국 · 문 쪽, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="2장 물 자국 · 문 쪽 전후 경계 위치">
       </article>
@@ -372,7 +407,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>침대가 왼쪽 벽에 묻혀 이불이 벽 속으로 들어가 있었어요. 침대를 벽에서 뗐어요.</p>
         <div class="pair wide">
           <figure class="shot before"><img src="img/news/old/ep1-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="1장 침대, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/ep1-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="1장 침대, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/ep1-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="1장 침대, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="1장 침대 전후 경계 위치">
       </article>
@@ -381,7 +416,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>침대와 옷 행거가 오른쪽 벽에 묻혀 있던 것을 떼었어요. 협탁과 그 위 물건도 같이 옮겼어요.</p>
         <div class="pair wide">
           <figure class="shot before"><img src="img/news/old/ep3-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="3장 침대, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/ep3-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="3장 침대, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/ep3-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="3장 침대, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="3장 침대 전후 경계 위치">
       </article>
@@ -390,7 +425,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>침대에 가려 있던 콘센트를 옮겨 보이게 했어요. 창문 옆 벽에 그려져 있던 네모 종이 자국도 지웠어요.</p>
         <div class="pair wide">
           <figure class="shot before"><img src="img/news/old/ep4-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="4장 침대, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/ep4-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="4장 침대, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/ep4-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="4장 침대, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="4장 침대 전후 경계 위치">
       </article>
@@ -399,7 +434,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
         <p>베개 밑에 파묻혀 있던 스케치북을 이불 위로 올렸어요. 벽 종이도 서로 겹치지 않게 붙였어요.</p>
         <div class="pair wide">
           <figure class="shot before"><img src="img/news/old/ep5-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 침대, 1.4.4"><span class="tag">1.4.4 전</span></figure>
-          <figure class="shot after"><img src="img/news/new/ep5-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 침대, 1.5.0"><span class="tag">1.5.0 후</span></figure>
+          <figure class="shot after"><img src="img/news/new/ep5-bed.jpg" width="1440" height="757" loading="lazy" decoding="async" alt="5장 침대, 1.5.1"><span class="tag">1.5.1 후</span></figure>
         </div>
         <input class="range" type="range" min="0" max="100" value="50" aria-label="5장 침대 전후 경계 위치">
       </article>
@@ -409,6 +444,24 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
   </article>
   <section class="older" aria-labelledby="olderTitle">
     <h2 class="sec-title" id="olderTitle">지난 소식</h2>
+    <details id="v1-5-0">
+      <summary><span class="ver-no">1.5.0</span><span class="ver-date">2026. 11. 29.</span><span class="t">이어 하기 · 게임패드 · 기록 보관소가 생겼어요</span></summary>
+      <ul class="ver-items">
+      <li>하던 의뢰가 저절로 저장돼요. 의뢰 목록으로 나가거나 게임을 꺼도, 처음 화면에서 그 의뢰를 고르고 '이어 하기'를 누르면 하던 곳에서 다시 시작해요. 닦던 얼룩, 열어 둔 서랍, 서 있던 자리까지 그대로예요.</li>
+      <li>다른 창을 보거나 휴대폰에서 앱을 나가면 현장이 저절로 멈추고 저장돼요. 설정 → 조작에서 끌 수 있어요.</li>
+      <li>게임패드로도 할 수 있어요. 현장에서는 스틱으로 걷고 둘러보고, 메뉴에서는 왼쪽 스틱으로 화살표를 움직여 A로 눌러요.</li>
+      <li>설정에 '글자' 쪽이 생겼어요. 글자 크기, 자막이 화면에 머무는 시간, 자막 바탕의 진하기를 고를 수 있어요.</li>
+      <li>설정 → 조작 → 키 바꾸기에서 동작마다 쓸 키를 바꿀 수 있어요.</li>
+      <li>처음 화면의 '기록 보관소'에서 끝낸 의뢰의 의뢰서, 사건 재구성, 고인의 편지, 결말, 모은 단서를 다시 읽을 수 있어요.</li>
+      <li>끝낸 의뢰는 '사건 재구성만 다시 하기'로 추리와 편지 선택만 다시 해 볼 수 있어요. 등급과 점수는 그대로 남아요.</li>
+      <li>개어 쌓은 이불, 게이밍 의자, 여행 가방, 식판, 옷걸이에 건 옷, 삼각김밥, 샐러드, 개어 둔 옷 같은 물건을 새로 만들었어요.</li>
+      <li>5장 벽에 붙은 그림은 진짜 종이로 바꿔 문과 창문, 가구를 피해 붙였고, 2장 벽의 물 자국은 자연스럽게 번진 모양으로 바꿨어요.</li>
+      <li>침대가 벽에 묻히거나, 휴대폰 · 스케치북 같은 물건이 이불과 베개에 파묻히거나, 콘센트가 침대에 가려지던 곳을 모두 고쳤어요.</li>
+      <li>처음 화면에 '다른 앱'을 넣었어요. 은율이 만든 다른 앱과 게임으로 바로 갈 수 있어요.</li>
+    </ul>
+      
+      
+    </details>
     <details id="v1-4-4">
       <summary><span class="ver-no">1.4.4</span><span class="ver-date">2026. 11. 10.</span><span class="t">확인 창을 알아보기 쉽게 바꿨어요</span></summary>
       <ul class="ver-items">
@@ -418,6 +471,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>확인 창의 글이 낱말 가운데에서 줄이 바뀌지 않게 했어요.</li>
     </ul>
       
+      
     </details>
     <details id="v1-4-3">
       <summary><span class="ver-no">1.4.3</span><span class="ver-date">2026. 11. 10.</span><span class="t">멈춤 화면을 새로 꾸미고, 메뉴가 더 잘 눌리게 했어요</span></summary>
@@ -426,6 +480,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>멈춤 메뉴는 글자뿐 아니라 줄 어디를 눌러도 되고, 누르는 순간 바로 반응해요.</li>
       <li>처음 화면에서 의뢰를 고를 때 뒤 배경을 준비하느라 반응이 늦어지던 것을 고쳤어요.</li>
     </ul>
+      
       
     </details>
     <details id="v1-4-2">
@@ -438,12 +493,14 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>가구끼리 겹쳐 보이던 곳을 고치고, 손전등이 가까운 곳을 너무 하얗게 비추지 않게 했어요.</li>
     </ul>
       
+      
     </details>
     <details id="v1-4-1">
       <summary><span class="ver-no">1.4.1</span><span class="ver-date">2026. 11. 9.</span><span class="t">처음 화면 제목 글자를 바로잡았어요</span></summary>
       <ul class="ver-items">
       <li>처음 화면에서 '특수청소부의 기록'과 '마지막 방' 글자가 겹쳐 보이던 것을 고쳤어요.</li>
     </ul>
+      
       
     </details>
     <details id="v1-4-0">
@@ -456,6 +513,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>방마다 문 손잡이와 스위치, 콘센트, 화재 감지기 같은 설비를 달았어요.</li>
     </ul>
       
+      
     </details>
     <details id="v1-3-6">
       <summary><span class="ver-no">1.3.6</span><span class="ver-date">2026. 11. 5.</span><span class="t">의뢰 목록을 한눈에 보기 쉽게 바꿨어요</span></summary>
@@ -464,6 +522,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>끝낸 의뢰는 등급 도장, 아직 맡지 않은 의뢰는 '새 의뢰', 잠긴 의뢰는 봉인 도장으로 바로 구분돼요. 맨 위에서 끝낸 의뢰 수도 볼 수 있어요.</li>
       <li>줄 어디를 눌러도 의뢰가 골라져요.</li>
     </ul>
+      
       
     </details>
     <details id="v1-3-5">
@@ -475,6 +534,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>1장 벽에 걸린 옷도 옷걸이와 함께 다시 만들었어요.</li>
     </ul>
       
+      
     </details>
     <details id="v1-3-4">
       <summary><span class="ver-no">1.3.4</span><span class="ver-date">2026. 11. 4.</span><span class="t">처음 화면이 의뢰 서류철로 바뀌었어요</span></summary>
@@ -483,6 +543,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>끝낸 의뢰에는 등급 도장이 찍히고, 편지를 어떻게 했는지와 최고 점수도 함께 적혀요.</li>
       <li>키보드 ↑ ↓ 로 의뢰를 고르고 Enter로 시작할 수도 있어요.</li>
     </ul>
+      
       
     </details>
     <details id="v1-3-3">
@@ -493,12 +554,14 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>미처 열어 보지 못한 서랍 · 장롱 · 가방 안의 유품은 나갈 때 함께 챙겨 가요. 작업실에서 이어서 조사하시면 돼요.</li>
     </ul>
       
+      
     </details>
     <details id="v1-3-2">
       <summary><span class="ver-no">1.3.2</span><span class="ver-date">2026. 11. 3.</span><span class="t">아직 열어 보지 않은 곳을 알려 드려요</span></summary>
       <ul class="ver-items">
       <li>보이는 물건을 모두 분류했는데 서랍 · 장롱 · 가방 안에 물건이 남아 있으면, 유품 분류 숫자 옆과 보관함 아래에서 알려 드리고 어디를 열어 보면 되는지도 말해 드려요.</li>
     </ul>
+      
       
     </details>
     <details id="v1-3-1">
@@ -508,6 +571,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>유품을 조사할 때 누르는 동안 손이 조금 떨려도 물건이 돌아가지 않고, 누른 것으로 처리돼요. 수상한 곳 바로 옆을 눌러도 잡혀요.</li>
       <li>현장에서 작은 물건이나 서랍 · 문을 살짝 비껴 겨눠도 집거나 열 수 있어요.</li>
     </ul>
+      
       
     </details>
     <details id="v1-3-0">
@@ -528,6 +592,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>궁금한 점이나 불편한 점은 eunyool100208@gmail.com 으로 편하게 보내 주세요.</li>
     </ul>
       
+      
     </details>
     <details id="v1-2-1">
       <summary><span class="ver-no">1.2.1</span><span class="ver-date">2026. 11. 3.</span><span class="t">숙이기와 얼룩 닦기</span></summary>
@@ -538,6 +603,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>이용 안내와 약관을 더 자세히 적었어요. 설정에서 언제든 다시 볼 수 있어요.</li>
       <li>Android · Mac · 웹은 처음 켤 때 이용 안내에 동의를 받아요.</li>
     </ul>
+      
       
     </details>
     <details id="v1-2-0">
@@ -551,6 +617,7 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>Android의 뒤로 가기 버튼을 누르면 멈춤 메뉴가 열려요.</li>
     </ul>
       
+      
     </details>
     <details id="v1-1-0">
       <summary><span class="ver-no">1.1.0</span><span class="ver-date">2026. 11. 2.</span><span class="t">두 개의 방이 더해졌어요</span></summary>
@@ -562,12 +629,14 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
       <li>물건을 한 번 다룬 뒤 다른 물건을 만질 수 없던 문제를 비롯해 여러 문제를 고쳤어요.</li>
     </ul>
       
+      
     </details>
     <details id="v1-0-0">
       <summary><span class="ver-no">1.0.0</span><span class="ver-date">2026. 11. 2.</span><span class="t">첫 공개</span></summary>
       <ul class="ver-items">
       <li>1장 「합격 통보」, 2장 「겨울 통장」, 3장 「필터」를 만나 보세요.</li>
     </ul>
+      
       
     </details>
   </section>
@@ -581,6 +650,27 @@ footer a { display: inline-block; padding: 13px 2px; margin: -13px -2px; }
 </footer>
 
 <script>
+(function () {
+  // 장별 소품 모음: 고른 장 한 장만 보인다 (스크립트가 없으면 다섯 장 모두)
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ep-tabs button'));
+  function pick(t, focus) {
+    tabs.forEach(function (b) {
+      var on = b === t;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+      document.getElementById(b.getAttribute('aria-controls')).hidden = !on;
+      if (on && focus) b.focus();
+    });
+  }
+  tabs.forEach(function (b, i) {
+    b.addEventListener('click', function () { pick(b); });
+    b.addEventListener('keydown', function (e) {
+      var n = e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : e.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : null;
+      if (n) { e.preventDefault(); pick(n, true); }
+    });
+  });
+  if (tabs.length) pick(tabs[0]);
+})();
 (function () {
   var box = document.querySelector('.cmp');
   if (!box) return;
