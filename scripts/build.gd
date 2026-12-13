@@ -43,6 +43,8 @@ static func _apply(m: StandardMaterial3D, extra: Dictionary) -> void:
 				m.emission_enabled = true
 				m.emission = Color.WHITE
 				m.emission_texture = m.albedo_texture
+				# 기본값(더하기)이면 흰색이 통째로 얹혀 화면이 하얗게 날아간다. 그림 색 그대로 빛나게 곱한다
+				m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 			"unshaded":
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			"add":

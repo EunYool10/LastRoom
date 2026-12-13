@@ -86,6 +86,8 @@ func _build_world() -> void:
 	add_child(L.fill)
 	L.rim = DirectionalLight3D.new()
 	L.rim.light_energy = 0.55
+	# 옻칠 · 유리처럼 반들한 윗면에 하얗게 되비쳐 무늬를 덮지 않게
+	L.rim.light_specular = 0.2
 	L.rim.rotation = Vector3(deg_to_rad(-25), deg_to_rad(180), 0)
 	add_child(L.rim)
 	L.uv = OmniLight3D.new()

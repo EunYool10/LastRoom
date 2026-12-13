@@ -5,7 +5,7 @@ const RoomScript := preload("res://scripts/room.gd")
 const InspectScript := preload("res://scripts/inspect.gd")
 const BoardScript := preload("res://scripts/board.gd")
 const SAVE_PATH := "user://save.json"
-const VERSION := "1.5.1"
+const VERSION := "1.5.2"
 const CONTACT := "eunyool100208@gmail.com"
 
 var EPISODES: Array = []
@@ -164,6 +164,12 @@ func _ready() -> void:
 				if a.begins_with("--only="):
 					msf = a.split("=")[1]
 			at.model_sheet(test, msk, msf)
+		elif args.has("--propsheet"):
+			var pf := ""
+			for a in args:
+				if a.begins_with("--only="):
+					pf = a.split("=")[1]
+			at.prop_sheet(test, ei, pf)
 		elif args.has("--furntest"):
 			at.furn_test(test)
 		elif args.has("--titletest"):

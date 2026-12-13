@@ -390,6 +390,15 @@ func _add_item(d: Dictionary) -> void:
 	it.body = body
 	it.shape = cs
 	it.radius = a.size.length() / 2.0
+	# 곁에 흩어진 것들 (핫팩 껍질 · 다른 고지서): 물건을 치울 때 함께 치워진다
+	for l in d.get("litter", []):
+		var lr := Build.item(l.model, l.get("p", {}))
+		root.add_child(lr.g)
+		# 물건을 집어 들어 돌려 볼 때 딸려 오지 않고 바닥에 남는다
+		lr.g.top_level = true
+		lr.g.global_position = Vector3(l.pos[0], l.pos[1], l.pos[2])
+		lr.g.global_rotation = Vector3(0, deg_to_rad(l.get("ry", 0.0)), 0)
+		lr.g.set_meta("litter", true)
 	if it.hidden:
 		root.visible = false
 		cs.disabled = true

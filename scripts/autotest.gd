@@ -1472,20 +1472,10 @@ func room_shots(o: String, only: int) -> void:
 	get_tree().quit()
 
 
-## 모델을 한 장에 격자로 찍는다. kind: furniture / item, 각 칸 CELL px
-func model_sheet(o: String, kind: String, filter: String) -> void:
-	out = o
-	DirAccess.make_dir_recursive_absolute(out)
-	await _wait(0.5)
-	var list := _sheet_list(kind)
-	if filter != "":
-		var keep := filter.split(",")
-		list = list.filter(func(e): return e[0] in keep)
-	const CELL := 520
-	const COLS := 4
-	const PER := 12
+## 모델 사진용 작은 화면: 배경 · 빛 · 카메라
+func _sheet_stage(cell: int) -> Array:
 	var vp := SubViewport.new()
-	vp.size = Vector2i(CELL, CELL)
+	vp.size = Vector2i(cell, cell)
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.msaa_3d = Viewport.MSAA_4X
@@ -1515,6 +1505,24 @@ func model_sheet(o: String, kind: String, filter: String) -> void:
 	cam.fov = 28.0
 	cam.near = 0.01
 	vp.add_child(cam)
+	return [vp, cam]
+
+
+## 모델을 한 장에 격자로 찍는다. kind: furniture / item, 각 칸 CELL px
+func model_sheet(o: String, kind: String, filter: String) -> void:
+	out = o
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(0.5)
+	var list := _sheet_list(kind)
+	if filter != "":
+		var keep := filter.split(",")
+		list = list.filter(func(e): return e[0] in keep)
+	const CELL := 520
+	const COLS := 4
+	const PER := 12
+	var stage := _sheet_stage(CELL)
+	var vp: SubViewport = stage[0]
+	var cam: Camera3D = stage[1]
 	var page := 0
 	var i := 0
 	while i < list.size():
@@ -1542,6 +1550,59 @@ func model_sheet(o: String, kind: String, filter: String) -> void:
 			i += 1
 		sheet.save_png(out.path_join("sheet_%s_%02d.png" % [kind, page]))
 		print("SHEET ", kind, " page ", page, " up to ", i)
+		page += 1
+	get_tree().quit()
+
+
+## 한 장의 물건과 가구를 실제 설정값 그대로 세 방향(앞 · 위 · 뒤)에서 찍는다 (--propsheet --ep=N --only=id,id).
+## 설명 글에 적힌 모습이 모델에 있는지 눈으로 대조할 때 쓴다
+func prop_sheet(o: String, ei: int, filter: String) -> void:
+	out = o
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(0.5)
+	const CELL := 640
+	const ROWS := 3
+	var ep: Dictionary = Game.EPISODES[ei]
+	var list := []
+	for d in ep.items:
+		list.append([d.id, d.model, d.get("p", {}), "item"])
+	for f in ep.room.furniture:
+		list.append([f.t, f.t, f.get("p", {}), "furniture"])
+	if filter != "":
+		var keep := filter.split(",")
+		list = list.filter(func(e): return e[0] in keep)
+	var stage := _sheet_stage(CELL)
+	var vp: SubViewport = stage[0]
+	var cam: Camera3D = stage[1]
+	var dirs := [Vector3(0.45, 0.5, 1.0), Vector3(0.0, 1.0, 0.12), Vector3(-0.5, 0.25, -1.0)]
+	var page := 0
+	var i := 0
+	while i < list.size():
+		var cnt := mini(ROWS, list.size() - i)
+		var sheet := Image.create(CELL * 3, CELL * cnt, false, Image.FORMAT_RGB8)
+		var names := []
+		for row in cnt:
+			var e: Array = list[i]
+			var res: Dictionary = Build.furniture(e[1], e[2]) if e[3] == "furniture" else Build.item(e[1], e[2])
+			var g: Node3D = res.g
+			vp.add_child(g)
+			var a := _world_aabb(g)
+			var c := a.get_center()
+			var r: float = maxf(a.size.length() * 0.5, 0.02)
+			for k in 3:
+				cam.position = c + (dirs[k] as Vector3).normalized() * (r / sin(deg_to_rad(cam.fov * 0.5)) * 0.98)
+				cam.near = maxf(0.005, r * 0.1)
+				cam.look_at(c, Vector3.UP)
+				for f in range(3):
+					await RenderingServer.frame_post_draw
+				var img := vp.get_texture().get_image()
+				img.convert(Image.FORMAT_RGB8)
+				sheet.blit_rect(img, Rect2i(0, 0, CELL, CELL), Vector2i(k * CELL, row * CELL))
+			g.free()
+			names.append(e[0])
+			i += 1
+		sheet.save_jpg(out.path_join("props_ep%d_%02d.jpg" % [ei + 1, page]), 0.9)
+		print("PROPS page ", page, " ", names)
 		page += 1
 	get_tree().quit()
 
@@ -2460,12 +2521,21 @@ func _solid_boxes(root: Node3D) -> Array:
 	return out
 
 
+## 물건에 딸린 잡동사니(껍질 · 다른 고지서)는 물건 상자에서 빼고 따로 본다
+func _in_litter(n: Node, root: Node) -> bool:
+	while n != null and n != root:
+		if n.has_meta("litter"):
+			return true
+		n = n.get_parent()
+	return false
+
+
 func _mesh_box(root: Node3D, shrink := 0.0) -> Array:
 	var a := AABB()
 	var first := true
 	var inv := root.global_transform.affine_inverse()
 	for m in root.find_children("*", "MeshInstance3D", true, false):
-		if m.has_meta("uv_only") or not m.visible:
+		if m.has_meta("uv_only") or not m.visible or _in_litter(m, root):
 			continue
 		var b: AABB = (inv * m.global_transform) * m.get_aabb()
 		a = b if first else a.merge(b)
@@ -2537,6 +2607,14 @@ func overlap2() -> void:
 			xf.origin.y += 0.006
 			he.y = maxf(0.001, he.y - 0.006)
 			its.append([it.def.id, xf, he])
+			for c in it.root.get_children():
+				if not c.has_meta("litter"):
+					continue
+				var lb := _mesh_box(c, 0.004)
+				var lx: Transform3D = lb[0]
+				var lh: Vector3 = lb[1]
+				lx.origin.y += 0.006
+				its.append([it.def.id + ".litter", lx, Vector3(lh.x, maxf(0.001, lh.y - 0.006), lh.z)])
 		for a in its:
 			for f in furn:
 				# 이불 · 요처럼 물렁한 면은 상자가 실제 면보다 커서 따로 (--rest2: 보이는 면) 본다
