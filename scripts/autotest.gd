@@ -1472,6 +1472,52 @@ func room_shots(o: String, only: int) -> void:
 	get_tree().quit()
 
 
+## 방 구석구석 (--looks --ep=N): 화면 글자 · 손을 숨기고 [서는 자리 (x, z), 보는 곳, 숙이기]
+const LOOKS := {
+	0: [[Vector2(0.45, 0.6), Vector3(-0.45, 1.0, -1.5), false], [Vector2(0.6, -0.9), Vector3(-0.8, 0.6, 0.7), false], [Vector2(-0.2, 0.2), Vector3(0.8, 0.2, 1.6), false], [Vector2(0.2, 0.6), Vector3(0.0, 2.3, -0.5), false], [Vector2(0.3, 0.0), Vector3(-0.6, 0.15, -1.3), true], [Vector2(0.2, -0.6), Vector3(0.85, 0.5, -1.4), false]],
+	1: [[Vector2(1.0, 1.0), Vector3(-1.0, 0.9, -1.5), false], [Vector2(-0.3, 0.6), Vector3(1.5, 0.6, -1.2), false], [Vector2(0.2, -0.6), Vector3(-1.5, 0.4, 1.4), false], [Vector2(0.0, 0.3), Vector3(0.5, 2.15, -0.6), false], [Vector2(0.8, 0.3), Vector3(1.7, 0.5, 0.6), false], [Vector2(0.2, 0.9), Vector3(-1.5, 0.15, -1.5), true]],
+	2: [[Vector2(-1.4, 1.2), Vector3(1.0, 1.0, -1.6), false], [Vector2(0.3, -0.2), Vector3(-1.6, 1.0, 1.3), false], [Vector2(0.0, 0.6), Vector3(1.0, 0.8, 1.6), false], [Vector2(0.5, 0.0), Vector3(1.5, 0.5, -1.5), false], [Vector2(-0.5, 0.4), Vector3(-1.8, 0.8, 0.5), false], [Vector2(0.0, 0.0), Vector3(0.0, 2.5, 0.5), false]],
+	3: [[Vector2(-0.9, 1.25), Vector3(0.5, 0.9, -1.6), false], [Vector2(0.4, 0.3), Vector3(-1.3, 0.8, -1.2), false], [Vector2(0.0, -0.6), Vector3(0.8, 0.9, 1.6), false], [Vector2(-0.5, 0.0), Vector3(1.0, 0.6, -1.3), false], [Vector2(0.0, 0.0), Vector3(0.2, 1.7, -1.8), false], [Vector2(0.2, 0.3), Vector3(-1.2, 0.2, 0.4), true]],
+	4: [[Vector2(1.1, 1.15), Vector3(-0.8, 0.9, -1.4), false], [Vector2(0.6, 0.6), Vector3(-1.5, 1.0, 0.6), false], [Vector2(-0.6, 0.2), Vector3(1.2, 0.6, -0.6), false], [Vector2(-0.3, 0.6), Vector3(0.5, 0.4, 1.5), false], [Vector2(0.0, -0.2), Vector3(-0.5, 1.0, -1.6), false], [Vector2(0.3, 0.3), Vector3(0.0, 2.4, 0.0), false]],
+}
+
+
+func looks(o: String, ei: int) -> void:
+	out = o
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(0.6)
+	var room = await _enter(ei)
+	var layers := []
+	for cl in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if cl.visible:
+			cl.visible = false
+			layers.append(cl)
+	for k in room.tools:
+		room.tools[k].visible = false
+	var vs: Array = LOOKS[ei]
+	for i in vs.size():
+		var v: Array = vs[i]
+		room.player.position = Vector3(v[0].x, 0, v[0].y)
+		room.crouch_toggle = v[2]
+		for k in range(20):
+			await get_tree().physics_frame
+		if Game.paused:
+			Game.hide_pause()
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			for k in range(10):
+				await get_tree().physics_frame
+		room.player.position = Vector3(v[0].x, 0, v[0].y)
+		await _look_at_point(room, v[1])
+		room.player.rotation.y = room.yaw
+		room.head.rotation.x = room.pitch
+		await _wait(0.6)
+		print("LOOK ", i, " paused=", Game.paused, " pos=", room.player.position, " yaw=", room.yaw)
+		for k in room.tools:
+			room.tools[k].visible = false
+		await _shot("ep%d_look%d" % [ei + 1, i])
+	get_tree().quit()
+
+
 ## 모델 사진용 작은 화면: 배경 · 빛 · 카메라
 func _sheet_stage(cell: int) -> Array:
 	var vp := SubViewport.new()

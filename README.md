@@ -12,10 +12,10 @@
 
 | 기기 | 받는 것 | 단계 |
 | --- | --- | --- |
-| Windows | 설치 파일 `LastRoom-Setup-1.5.2.exe` | 정식 1.5.2 |
-| Android | APK `LastRoom-1.5.2-android.apk` (Android 7.0 이상) | 테스트 베타 1.5.2 |
-| Mac | 앱 압축 파일 `LastRoom-1.5.2-mac.zip` (Apple 칩 · Intel) | 테스트 베타 1.5.2 |
-| iPhone · iPad · 브라우저 | [웹 버전](https://eunyool10.github.io/LastRoom/play/) (설치 없이 실행) | 테스트 베타 1.5.2 |
+| Windows | 설치 파일 `LastRoom-Setup-1.6.0.exe` | 정식 1.6.0 |
+| Android | APK `LastRoom-1.6.0-android.apk` (Android 7.0 이상) | 테스트 베타 1.6.0 |
+| Mac | 앱 압축 파일 `LastRoom-1.6.0-mac.zip` (Apple 칩 · Intel) | 테스트 베타 1.6.0 |
+| iPhone · iPad · 브라우저 | [웹 버전](https://eunyool10.github.io/LastRoom/play/) (설치 없이 실행) | 테스트 베타 1.6.0 |
 
 - **Windows**: 설치 파일을 실행하고 이용 안내에 동의하면 설치돼요. 'Windows의 PC 보호' 창이 뜨면 **추가 정보 → 실행**을 눌러 주세요.
 - **업데이트**: 새 버전이 나오면 게임을 켤 때 알려 줘요. Windows는 **지금 업데이트**를 누르면 게임 안에서 바로 바뀌고, 웹 버전은 늘 새 버전으로 열려요. 저장 기록은 그대로 남아요.

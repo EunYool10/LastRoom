@@ -4,8 +4,8 @@ extends RefCounted
 ## 가구는 furn.gd, 유품은 relic.gd, 손과 도구는 viewmodel.gd
 
 const DEG := PI / 180.0
-const PBR_TILE := {"wood": 1.5, "woodh": 1.5, "fabric": 18.0, "knit": 11.0, "fleece": 4.0, "leather": 9.0, "plastic": 14.0, "brushed": 5.0, "paint": 2.5, "rust": 2.5, "card": 5.0, "paper": 5.0, "bubble": 8.0, "foil": 3.2}
-const PBR_BUMP := {"wood": 0.16, "woodh": 0.16, "fabric": 0.7, "knit": 0.75, "fleece": 0.7, "leather": 0.45, "plastic": 0.12, "brushed": 0.3, "paint": 0.35, "rust": 0.55, "card": 0.5, "paper": 0.3, "bubble": 1.0, "foil": 1.0}
+const PBR_TILE := {"wood": 1.5, "woodh": 1.5, "fabric": 18.0, "knit": 11.0, "fleece": 4.0, "leather": 26.0, "plastic": 14.0, "brushed": 5.0, "paint": 2.5, "rust": 2.5, "card": 5.0, "paper": 5.0, "bubble": 8.0, "foil": 3.2}
+const PBR_BUMP := {"wood": 0.16, "woodh": 0.16, "fabric": 0.7, "knit": 0.75, "fleece": 0.7, "leather": 0.32, "plastic": 0.12, "brushed": 0.3, "paint": 0.35, "rust": 0.55, "card": 0.5, "paper": 0.3, "bubble": 1.0, "foil": 1.0}
 ## 버튼 · 건반에 새길 글자 (assets/tex/pbr/glyphs.png 한 칸 64px, 16칸씩)
 const GLYPHS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-*#.:/%()°▲▼◀▶●■=,<>?!&~'[];전원온도난방수예약외출강중정지회타이머풍량바람세기열림닫잠금문선택확인취소메뉴음채널입력등급냉장동에너효율초일시한자영아들ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ"
 const PBR_NORMAL := {"fabric": true, "knit": true, "fleece": true, "leather": true, "rust": true, "bubble": true, "foil": true}
@@ -80,6 +80,10 @@ static func pbr(kind: String, hex: int, rough := 0.8, metal := 0.0, extra := {},
 		return _mats[key]
 	var m := StandardMaterial3D.new()
 	var c := (col(hex) * 1.1).clamp(Color(0, 0, 0, 1), Color(1, 1, 1, 1))
+	# 실제 흰 칠 · 흰 천도 빛을 다 돌려주지 않는다: 가장 밝은 채널을 0.9로 눌러 (색감은 그대로) 하얗게 날아가지 않게
+	var top := maxf(c.r, maxf(c.g, c.b))
+	if top > 0.9:
+		c = Color(c.r * 0.9 / top, c.g * 0.9 / top, c.b * 0.9 / top, 1.0)
 	m.albedo_color = c
 	m.roughness = rough
 	m.metallic = metal
@@ -823,6 +827,80 @@ static func soft_box(parent: Node, size: Vector3, rad: float, m: Material, pos :
 		var dv := q - c
 		return c + dv.normalized() * rad if dv.length() > 0.00001 else q)
 	return mi(parent, mesh, m, pos)
+
+
+## 단면을 X축을 따라 민 막대 (몰딩 · 걸레받이 · 문선 · 가구 테두리). 단면 점은 (앞 +Z, 위 +Y)로 적고
+## 시계 반대 방향(앞을 오른쪽에 두고 위로 돌아가는 순서)으로 둘러야 겉면이 밖을 본다. closed면 양 끝을 막는다
+static func extrude(parent: Node, prof: Array, length: float, m: Material, pos := Vector3.ZERO, closed := true, crease := 40.0) -> MeshInstance3D:
+	var key := "ex|%s|%.5f|%s|%.1f" % [str(prof), length, closed, crease]
+	if not _meshes.has(key):
+		_meshes[key] = _extrude_mesh(prof, length, closed, crease)
+	return mi(parent, _meshes[key], m, pos)
+
+
+static func _extrude_mesh(prof: Array, length: float, closed: bool, crease: float) -> ArrayMesh:
+	var cnt := prof.size()
+	var segs := cnt if closed else cnt - 1
+	var sn := []
+	for i in segs:
+		var a: Vector2 = prof[i]
+		var b: Vector2 = prof[(i + 1) % cnt]
+		var t := (b - a).normalized()
+		sn.append(Vector2(t.y, -t.x))
+	var lim := cos(deg_to_rad(crease))
+	var V := PackedVector3Array()
+	var N := PackedVector3Array()
+	var UV := PackedVector2Array()
+	var I := PackedInt32Array()
+	var hx := length / 2.0
+	var run := 0.0
+	for i in segs:
+		var p0: Vector2 = prof[i]
+		var p1: Vector2 = prof[(i + 1) % cnt]
+		var cur: Vector2 = sn[i]
+		var n0 := cur
+		var n1 := cur
+		var prev_i := i - 1 if i > 0 else (segs - 1 if closed else -1)
+		var next_i := i + 1 if i < segs - 1 else (0 if closed else -1)
+		if prev_i >= 0 and (sn[prev_i] as Vector2).dot(cur) > lim:
+			n0 = ((sn[prev_i] as Vector2) + cur).normalized()
+		if next_i >= 0 and (sn[next_i] as Vector2).dot(cur) > lim:
+			n1 = ((sn[next_i] as Vector2) + cur).normalized()
+		var l := p0.distance_to(p1)
+		var base := V.size()
+		V.append_array([Vector3(-hx, p0.y, p0.x), Vector3(hx, p0.y, p0.x), Vector3(hx, p1.y, p1.x), Vector3(-hx, p1.y, p1.x)])
+		N.append_array([Vector3(0, n0.y, n0.x), Vector3(0, n0.y, n0.x), Vector3(0, n1.y, n1.x), Vector3(0, n1.y, n1.x)])
+		UV.append_array([Vector2(0, run), Vector2(length, run), Vector2(length, run + l), Vector2(0, run + l)])
+		run += l
+		# 앞면이 시계 방향 (Godot): 바깥 법선 쪽에서 보아 시계 방향이 되도록 고른다
+		var A: Vector3 = V[base]
+		var B: Vector3 = V[base + 1]
+		var C: Vector3 = V[base + 2]
+		var out := Vector3(0, cur.y, cur.x)
+		if (B - A).cross(C - A).dot(out) < 0.0:
+			I.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+		else:
+			I.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
+	if closed:
+		var poly := PackedVector2Array()
+		for p in prof:
+			poly.append(p)
+		var tri := Geometry2D.triangulate_polygon(poly)
+		for side in [-1.0, 1.0]:
+			var base := V.size()
+			for p in prof:
+				V.append(Vector3(hx * side, (p as Vector2).y, (p as Vector2).x))
+				N.append(Vector3(side, 0, 0))
+				UV.append(Vector2((p as Vector2).x, (p as Vector2).y))
+			for k in range(0, tri.size(), 3):
+				var a: Vector3 = V[base + tri[k]]
+				var b: Vector3 = V[base + tri[k + 1]]
+				var c: Vector3 = V[base + tri[k + 2]]
+				if (b - a).cross(c - a).dot(Vector3(side, 0, 0)) < 0.0:
+					I.append_array([base + tri[k], base + tri[k + 1], base + tri[k + 2]])
+				else:
+					I.append_array([base + tri[k], base + tri[k + 2], base + tri[k + 1]])
+	return _commit(V, N, UV, I)
 
 
 ## +Z를 향한 사각 판

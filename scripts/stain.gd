@@ -64,6 +64,8 @@ func _init(d: Dictionary, parent: Node3D) -> void:
 	mi.mesh = pm
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 벽 · 바닥 때 그림(데칼)이 얼룩 위에 겹치지 않게 유품과 같은 층
+	mi.layers = Dressing.ITEM_LAYER
 	node.add_child(mi)
 	body = StaticBody3D.new()
 	body.collision_layer = 8

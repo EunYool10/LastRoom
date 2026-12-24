@@ -2,6 +2,9 @@ class_name Furn
 extends Build
 ## 가구 · 설비 모델. 바깥 치수와 윗면 높이는 물건 배치(episodes.json)에 맞춰 그대로 둔다
 
+## 지금 짓는 방의 벽 스타일 (goshiwon · banjiha · officetel · oneroom · bedroom). 같은 가구도 방마다 낡은 정도가 다르다
+static var room_style := ""
+
 static func make(t: String, p: Dictionary) -> Dictionary:
 	match t:
 		"bed": return _bed(p)
@@ -103,11 +106,21 @@ static func _bed(p: Dictionary) -> Dictionary:
 	var fm := wood(fhex, 0.55)
 	var fa := wood(fhex, 0.55, true)
 	var dark := wood(shade(fhex, 0.25), 0.7)
+	var bolt := mat(shade(fhex, 0.35), 0.5)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			rbox(g, Vector3(0.065, 0.1, 0.065), 0.006, dark, Vector3(float(sx) * (w / 2.0 - 0.05), 0.05, float(sz) * (d / 2.0 - 0.09)))
+			# 다리 밑 펠트 받침 (바닥 긁힘 방지, 오래 써서 거뭇)
+			cyl(g, 0.026, 0.026, 0.003, mat(0x4a463e, 0.95), Vector3(float(sx) * (w / 2.0 - 0.05), 0.0015, float(sz) * (d / 2.0 - 0.09)), 14).set_meta("ghost", true)
 		rbox(g, Vector3(0.03, 0.17, d - 0.05), 0.004, fm, Vector3(float(sx) * (w / 2.0 - 0.015), 0.165, 0.015))
+		# 옆판 양 끝 볼트 마개
+		for sz in [-1.0, 1.0]:
+			var bc := cyl(g, 0.009, 0.009, 0.002, bolt, Vector3(float(sx) * (w / 2.0 + 0.001), 0.165, float(sz) * (d / 2.0 - 0.09)), 12)
+			bc.rotation.z = PI / 2.0
+			bc.set_meta("ghost", true)
+	# 발판: 판 위에 둥근 덮개 띠
 	rbox(g, Vector3(w, 0.22, 0.03), 0.005, fa, Vector3(0, 0.15, d / 2.0 - 0.015))
+	rbox(g, Vector3(w + 0.012, 0.018, 0.04), 0.007, fa, Vector3(0, 0.268, d / 2.0 - 0.015))
 	var n := 9
 	for i in n:
 		box(g, Vector3(w - 0.06, 0.012, 0.09), wood(0x9a7f5e, 0.8, true), Vector3(0, 0.242, -d / 2.0 + 0.13 + i * (d - 0.26) / (n - 1)))
@@ -115,15 +128,45 @@ static func _bed(p: Dictionary) -> Dictionary:
 	soft_box(g, Vector3(w - 0.04, 0.18, d - 0.04), 0.035, sheet_m, Vector3(0, 0.34, 0), Vector3i(16, 5, 22))
 	_piping(g, w - 0.075, d - 0.075, 0.43, cloth_m(shade(int(p.get("sheet", 0xd9d3c7)), 0.12)), 0.004)
 	_piping(g, w - 0.075, d - 0.075, 0.25, cloth_m(shade(int(p.get("sheet", 0xd9d3c7)), 0.12)), 0.004)
-	_cloth(g, tmat(p.get("blanket_tex", "blanket_e1"), 1.0), w / 2.0 - 0.06, 0.46, 0.07, -d * 0.16, d / 2.0 - 0.06, 0.26, true, 0.018, 1.0)
+	# 이불: 무늬가 실제 크기(한 벌 무늬 45 cm)로 놓이게 물체 좌표로 입히고, 극세사 결을 얹는다
+	_cloth(g, blanket_m(p.get("blanket_tex", "blanket_e1")), w / 2.0 - 0.06, 0.46, 0.07, -d * 0.16, d / 2.0 - 0.06, 0.26, true, 0.022, 1.0)
 	var pn := mi(g, _puff(Vector3(w * 0.62, 0.13, 0.36), true), cloth_m(int(p.get("pillow", 0xe8e2d6))), Vector3(0, 0.495, -d / 2.0 + 0.26))
 	pn.rotation = Vector3(0.05, 0.08, 0.02)
-	rbox(g, Vector3(w, 0.55, 0.05), 0.008, fa, Vector3(0, 0.52, -d / 2.0 + 0.025))
-	rbox(g, Vector3(w + 0.024, 0.024, 0.066), 0.007, fa, Vector3(0, 0.806, -d / 2.0 + 0.025))
+	# 머리판: 양쪽 기둥 · 위아래 가로대 · 안쪽으로 들어간 판 (바깥 치수는 예전 판 그대로)
+	var hz := -d / 2.0 + 0.025
+	for sx in [-1.0, 1.0]:
+		rbox(g, Vector3(0.055, 0.55, 0.05), 0.006, fm, Vector3(float(sx) * (w / 2.0 - 0.0275), 0.52, hz))
+	rbox(g, Vector3(w - 0.11, 0.07, 0.044), 0.005, fa, Vector3(0, 0.76, hz))
+	rbox(g, Vector3(w - 0.11, 0.06, 0.044), 0.005, fa, Vector3(0, 0.275, hz))
+	rbox(g, Vector3(w - 0.11, 0.42, 0.018), 0.003, fa, Vector3(0, 0.515, hz - 0.006))
+	rbox(g, Vector3(w + 0.024, 0.024, 0.066), 0.007, fa, Vector3(0, 0.806, hz))
 	return {"g": g, "foot": Vector2(w, d)}
 
 
+## 이불 천: 그림 무늬를 물체 좌표 세 방향으로 45 cm마다 되풀이하고, 극세사 결 법선을 얹는다
+static func blanket_m(name: String) -> StandardMaterial3D:
+	var key := "blanket|%s|%d" % [name, detail]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex(name)
+	m.roughness = 1.0
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.uv1_triplanar = true
+	m.uv1_triplanar_sharpness = 4.0
+	m.uv1_scale = Vector3.ONE * 2.2
+	if detail > 0:
+		m.normal_enabled = true
+		m.normal_texture = tex("pbr/fleece_n")
+		m.normal_scale = 0.55
+	_mats[key] = m
+	return m
+
+
 # ───────────────────────────── 책상 · 의자
+## 값싼 LPM(멜라민) 합판 책상: 판 가장자리에 PVC 띠(엣지 밴딩), 옆판 바깥에 조립 나사 마개,
+## 뒤판 아래로 전선 구멍, 서랍은 앞판이 몸통을 덮고 양옆 쇠 레일 위로 미끄러진다.
+## 바깥 치수 · 윗면 높이 · 서랍(deskDrawer) 위치와 크기는 물건 배치에 맞춰 그대로
 static func _desk(p: Dictionary) -> Dictionary:
 	var g := node(null)
 	var w: float = p.get("w", 1.1)
@@ -131,28 +174,88 @@ static func _desk(p: Dictionary) -> Dictionary:
 	var h: float = p.get("h", 0.74)
 	var top := wood(0x8a6f52, 0.48, true)
 	var side := wood(0x7a6048, 0.6)
-	rbox(g, Vector3(w, 0.03, d), 0.0035, top, Vector3(0, h - 0.015, 0))
+	# 판 둘레 PVC 띠: 나무색보다 살짝 진하고 매끈하다. 모서리는 손에 닳아 조금 밝다
+	var edge := plastic(0x6e5641, 0.38)
+	# 4장 원룸: 같은 값싼 조립 책상이라도 밝은 회백색 오크 무늬 (1장 고시원 붙박이와 다르게)
+	if room_style == "oneroom":
+		top = wood(0xc4b9a6, 0.5, true)
+		side = wood(0xb7ab97, 0.6)
+		edge = plastic(0xd8d2c6, 0.42)
+	var raw := wood(0xb49a76, 0.85)
+	var eb := 0.0018
+	# 윗판: 심재 + 앞 · 뒤 · 양옆 띠
+	rbox(g, Vector3(w - eb * 2.0, 0.03, d - eb * 2.0), 0.0012, top, Vector3(0, h - 0.015, 0))
+	for sz in [-1.0, 1.0]:
+		rbox(g, Vector3(w, 0.03, eb), 0.0009, edge, Vector3(0, h - 0.015, float(sz) * (d / 2.0 - eb / 2.0)))
 	for sx in [-1.0, 1.0]:
-		rbox(g, Vector3(0.03, h - 0.03, d - 0.012), 0.002, side, Vector3(float(sx) * (w / 2.0 - 0.015), (h - 0.03) / 2.0, 0))
+		rbox(g, Vector3(eb, 0.03, d - eb * 2.0), 0.0009, edge, Vector3(float(sx) * (w / 2.0 - eb / 2.0), h - 0.015, 0))
+	# 옆판 (18 mm) 둘: 앞면에 띠, 바닥에 플라스틱 받침, 바깥에 조립 나사 마개
+	var st := 0.018
+	var sd := d - 0.012
+	var cap := plastic(0x7a6048, 0.5)
+	for sx in [-1.0, 1.0]:
+		var x0: float = float(sx) * (w / 2.0 - st / 2.0)
+		rbox(g, Vector3(st, h - 0.03, sd - eb), 0.0009, side, Vector3(x0, (h - 0.03) / 2.0, -eb / 2.0))
+		rbox(g, Vector3(st, h - 0.03, eb), 0.0007, edge, Vector3(x0, (h - 0.03) / 2.0, sd / 2.0 - eb / 2.0))
 		for sz in [-1.0, 1.0]:
-			cyl(g, 0.011, 0.013, 0.006, rubber(), Vector3(float(sx) * (w / 2.0 - 0.015), 0.003, float(sz) * (d / 2.0 - 0.05)), 10)
-	rbox(g, Vector3(w - 0.06, h * 0.55, 0.016), 0.0015, side, Vector3(0, h * 0.62, -d / 2.0 + 0.012))
-	rbox(g, Vector3(w - 0.06, 0.015, d - 0.02), 0.0015, side, Vector3(0, h - 0.16, 0))
-	rbox(g, Vector3(w - 0.06, 0.018, d - 0.09), 0.0015, side, Vector3(0, 0.16, -0.025))
-	# 서랍: 앞판 · 네 벽 · 바닥 · 레일 · 막대 손잡이
+			box(g, Vector3(st - 0.002, 0.007, 0.05), plastic(0x2a2622, 0.6), Vector3(x0, 0.0035, float(sz) * (sd / 2.0 - 0.04)))
+		for yy in [h - 0.045, h - 0.16, 0.16]:
+			for sz in [-1.0, 1.0]:
+				var cp := cyl(g, 0.0062, 0.0062, 0.0012, cap, Vector3(float(sx) * (w / 2.0 + 0.0006), float(yy), float(sz) * (sd / 2.0 - 0.055)), 10)
+				cp.rotation.z = PI / 2.0
+				cp.set_meta("ghost", true)
+	var iw := w - st * 2.0
+	# 뒤판: 바닥에서 떠 있고, 왼쪽 위에 전선 구멍이 파여 있다 (구멍 테두리는 날 것 그대로)
+	rbox(g, Vector3(iw, h * 0.55, 0.012), 0.0012, side, Vector3(0, h * 0.62, -d / 2.0 + 0.012))
+	# 서랍 · 칸막이를 받치는 가로판과 아래 선반 (앞 띠 포함)
+	rbox(g, Vector3(iw, 0.015, d - 0.03), 0.0009, side, Vector3(0, h - 0.16, -0.005))
+	rbox(g, Vector3(iw, 0.015, eb), 0.0007, edge, Vector3(0, h - 0.16, d / 2.0 - 0.02))
+	rbox(g, Vector3(iw, 0.018, d - 0.09), 0.0009, side, Vector3(0, 0.16, -0.025))
+	rbox(g, Vector3(iw, 0.018, eb), 0.0007, edge, Vector3(0, 0.16, d / 2.0 - 0.07 + eb / 2.0))
+	# 서랍 칸 양옆 칸막이 (앞판보다 2 cm 들어가 있다)
+	var dx := w * 0.22
+	for sx in [-1.0, 1.0]:
+		var px: float = dx + float(sx) * 0.219
+		if absf(px) < w / 2.0 - st - 0.005:
+			rbox(g, Vector3(0.016, 0.122, d - 0.05), 0.0008, side, Vector3(px, h - 0.091, -0.01))
+			rbox(g, Vector3(0.016, 0.122, eb), 0.0006, edge, Vector3(px, h - 0.091, d / 2.0 - 0.035))
+	# 서랍 오른쪽 남는 틈은 고정 앞판으로 막는다
+	var rx0 := dx + 0.227
+	var rx1 := w / 2.0 - st
+	if rx1 - rx0 > 0.02:
+		rbox(g, Vector3(rx1 - rx0 - 0.003, 0.11, 0.016), 0.0012, top, Vector3((rx0 + rx1) / 2.0, h - 0.1, d / 2.0 - 0.018))
+	# 윗판 뒤 왼쪽 전선 구멍 마개 (얇은 플라스틱 테 + 홈)
+	var gx := -w / 2.0 + 0.11
+	var gz := -d / 2.0 + 0.07
+	cyl(g, 0.03, 0.03, 0.0016, plastic(0x2b2926, 0.55), Vector3(gx, h + 0.0008, gz), 20).set_meta("ghost", true)
+	cyl(g, 0.022, 0.022, 0.0005, mat(0x0d0c0b, 0.9), Vector3(gx, h + 0.0019, gz), 18).set_meta("ghost", true)
+	box(g, Vector3(0.044, 0.0006, 0.007), plastic(0x2b2926, 0.55), Vector3(gx, h + 0.0021, gz)).set_meta("ghost", true)
+	# 아래 선반 뒤 모서리: 나사 박은 자리 둘레로 판이 조금 일어나 있다
+	box(g, Vector3(0.03, 0.0015, 0.012), raw, Vector3(-w / 2.0 + st + 0.03, 0.17, -d / 2.0 + 0.05)).set_meta("ghost", true)
+	# 서랍: 앞판(둘레 띠) · 네 벽 · 하드보드 바닥 · 볼 레일 · 막대 손잡이
 	var dr := pivot(g, "deskDrawer", Vector3(w * 0.22, h - 0.1, 0))
-	rbox(dr, Vector3(0.42, 0.11, 0.02), 0.002, top, Vector3(0, 0, d / 2.0 - 0.01))
+	rbox(dr, Vector3(0.416, 0.106, 0.018), 0.0015, top, Vector3(0, 0, d / 2.0 - 0.011))
+	for sy in [-1.0, 1.0]:
+		rbox(dr, Vector3(0.42, eb, 0.018), 0.0007, edge, Vector3(0, float(sy) * (0.055 - eb / 2.0), d / 2.0 - 0.011))
+	for sx in [-1.0, 1.0]:
+		rbox(dr, Vector3(eb, 0.11, 0.018), 0.0007, edge, Vector3(float(sx) * (0.21 - eb / 2.0), 0, d / 2.0 - 0.011))
 	box(dr, Vector3(0.4, 0.008, d - 0.06), wood(0xb79a78, 0.8), Vector3(0, -0.045, 0))
+	var rail := steel(0x8a8e92)
 	for sx in [-1.0, 1.0]:
 		box(dr, Vector3(0.012, 0.09, d - 0.06), wood(0xa68a68, 0.8), Vector3(float(sx) * 0.195, 0, 0))
-		box(g, Vector3(0.008, 0.016, d - 0.05), steel(0x8a8e92), Vector3(w * 0.22 + float(sx) * 0.205, h - 0.112, 0))
+		# 서랍 쪽 레일 (서랍과 같이 움직인다) · 몸통 쪽 레일
+		box(dr, Vector3(0.004, 0.012, d - 0.08), rail, Vector3(float(sx) * 0.2032, -0.012, -0.01))
+		box(g, Vector3(0.008, 0.016, d - 0.05), rail, Vector3(w * 0.22 + float(sx) * 0.205, h - 0.112, 0))
+		for zz in [-0.15, 0.05]:
+			_screw(dr, Vector3(float(sx) * 0.2054, -0.012, float(zz)), steel(), 0.0028)
 	box(dr, Vector3(0.39, 0.09, 0.012), wood(0xa68a68, 0.8), Vector3(0, 0, -d / 2.0 + 0.036))
 	var hm := steel(0xc2c5c8, 0.28)
 	_bar_handle(dr, Vector3(0, 0.002, d / 2.0 + 0.024), 0.1, hm)
 	if p.get("shelf", false):
 		var bracket := painted(0xd9d6d0, 0.45)
 		for y in [1.03, 1.3]:
-			rbox(g, Vector3(w, 0.025, 0.24), 0.003, top, Vector3(0, y, -d / 2.0 + 0.12))
+			rbox(g, Vector3(w, 0.025, 0.24 - eb), 0.0012, top, Vector3(0, y, -d / 2.0 + 0.12 - eb / 2.0))
+			rbox(g, Vector3(w, 0.025, eb), 0.0008, edge, Vector3(0, y, -d / 2.0 + 0.24 - eb / 2.0))
 			for sx in [-1.0, 1.0]:
 				var bx: float = float(sx) * (w / 2.0 - 0.05)
 				box(g, Vector3(0.022, 0.16, 0.004), bracket, Vector3(bx, float(y) - 0.09, -d / 2.0 + 0.003))
@@ -167,6 +270,10 @@ static func _chair(p: Dictionary) -> Dictionary:
 	var g := node(null)
 	var c := int(p.get("color", 0x2b2d31))
 	var leg := steel(0xa0a4a8, 0.3)
+	# 4장 원룸: 남색 천 의자에 검게 칠한 다리 (1장 고시원 의자와 다르게)
+	if room_style == "oneroom" and not p.has("color"):
+		c = 0x3a4656
+		leg = painted(0x262628, 0.45)
 	var pad := cloth_m(c)
 	soft_box(g, Vector3(0.42, 0.05, 0.42), 0.022, pad, Vector3(0, 0.45, 0), Vector3i(10, 2, 10))
 	rbox(g, Vector3(0.38, 0.016, 0.38), 0.004, plastic(0x1c1d20), Vector3(0, 0.42, 0))
@@ -702,8 +809,10 @@ static func _sink(p: Dictionary) -> Dictionary:
 	var d := 0.5
 	var h := 0.8
 	var depth := 0.16
-	var body := painted(0xd8ccb4, 0.55)
-	var door := painted(0xe4dac5, 0.42)
+	var old := room_style == "banjiha" or room_style == "oneroom"
+	# 오래된 방: 누렇게 바랜 문짝, 손잡이 둘레 손때 (데칼), 광이 죽은 칠
+	var body := painted(0xcfc1a3 if old else 0xd8ccb4, 0.62 if old else 0.55)
+	var door := painted(0xdccfb1 if old else 0xe4dac5, 0.55 if old else 0.42)
 	box(g, Vector3(w - 0.04, 0.08, d - 0.08), rubber(0x2a2622), Vector3(0, 0.04, -0.02))
 	_cabinet(g, w, d, 0.08, h, h + 0.03 - depth - 0.02, body)
 	var hm := steel(0xc4c7ca, 0.26)
@@ -1037,25 +1146,42 @@ static func _tape_strip(g: Node3D, a: Vector3, b: Vector3, wd: float, m: Materia
 
 static func _fluoro() -> Dictionary:
 	var g := node(null)
-	var body := painted(0xdedbd3, 0.5)
-	rbox(g, Vector3(0.62, 0.035, 0.1), 0.005, body, Vector3(0, -0.0175, 0))
-	var glow := mat(0xf4f6f2, 0.4, 0.0, {"emit": 0xc8d4cc, "emit_e": 1.4})
-	var tb := cyl(g, 0.0135, 0.0135, 0.56, glow, Vector3(0, -0.055, 0), 12)
-	tb.rotation.z = PI / 2.0
+	# 오래 쓴 일자 형광등: 누렇게 바랜 철판 몸통(접힌 테두리), 소켓 두 개, 관 끝이 거뭇하다
+	var body := painted(0xd8d2c4, 0.5)
+	var prof := [Vector2(-0.05, 0.0), Vector2(-0.05, -0.022), Vector2(-0.044, -0.034), Vector2(0.044, -0.034), Vector2(0.05, -0.022), Vector2(0.05, 0.0)]
+	extrude(g, prof, 0.62, body, Vector3(0, 0, 0))
 	for sx in [-1.0, 1.0]:
-		rbox(g, Vector3(0.02, 0.03, 0.05), 0.004, plastic(0xe8e4d8, 0.5), Vector3(float(sx) * 0.29, -0.05, 0))
+		box(g, Vector3(0.002, 0.03, 0.098), body, Vector3(float(sx) * 0.309, -0.017, 0))
+	# 몸통 아래 안정기 덮개 이음매와 나사
+	box(g, Vector3(0.5, 0.0015, 0.002), mat(0x8e877a, 0.7), Vector3(0, -0.0345, 0.03)).set_meta("ghost", true)
+	for sx in [-1.0, 1.0]:
+		cyl(g, 0.0035, 0.0035, 0.002, steel(0x9a978e, 0.4), Vector3(float(sx) * 0.22, -0.0352, 0), 8).set_meta("ghost", true)
+	# 관: 방마다 따로 쓰는 재질이라 깜빡일 때 빛도 같이 줄어든다
+	var glow := mat(0xf4f6f2, 0.4, 0.0, {"emit": 0xc8d4cc, "emit_e": 1.4}).duplicate() as StandardMaterial3D
+	var tb := cyl(g, 0.0135, 0.0135, 0.536, glow, Vector3(0, -0.058, 0), 14)
+	tb.rotation.z = PI / 2.0
+	tb.name = "fluoroTube"
+	tb.material_override = glow
+	var burnt := mat(0x6b6a62, 0.5)
+	for sx in [-1.0, 1.0]:
+		rbox(g, Vector3(0.024, 0.034, 0.05), 0.004, plastic(0xe2dccc, 0.5), Vector3(float(sx) * 0.288, -0.052, 0))
 		var cap_m := steel(0xaaaaaa, 0.3)
-		var c := cyl(g, 0.0138, 0.0138, 0.012, cap_m, Vector3(float(sx) * 0.274, -0.055, 0), 12)
+		var c := cyl(g, 0.0139, 0.0139, 0.012, cap_m, Vector3(float(sx) * 0.27, -0.058, 0), 14)
 		c.rotation.z = PI / 2.0
+		# 관 끝 검게 탄 띠 (오래 켠 형광등)
+		var bt := cyl(g, 0.01365, 0.01365, 0.022, burnt, Vector3(float(sx) * 0.252, -0.058, 0), 14)
+		bt.rotation.z = PI / 2.0
+		bt.set_meta("ghost", true)
 	# 끈 스위치
 	tube(g, [Vector3(0.2, -0.035, 0.0), Vector3(0.2, -0.2, 0.0), Vector3(0.203, -0.34, 0.002)], 0.0012, mat(0xd8d4c8, 0.9), 4)
 	sph(g, 0.009, plastic(0xe0dcd0, 0.4), Vector3(0.203, -0.35, 0.002), 10)
-	return {"g": g}
+	return {"g": g, "glow": tb}
 
 
 static func _bulb() -> Dictionary:
 	var g := node(null)
-	lathe(g, [Vector2(0.0, 0.0), Vector2(0.04, 0.0), Vector2(0.038, -0.012), Vector2(0.008, -0.02), Vector2(0.0, -0.02)], plastic(0xe8e4d8, 0.5), Vector3.ZERO, 16)
+	# 천장 받침: 천장면과 겹쳐 깜빡이지 않게 1.5 mm 내린다
+	lathe(g, [Vector2(0.0, 0.0), Vector2(0.04, 0.0), Vector2(0.038, -0.012), Vector2(0.008, -0.02), Vector2(0.0, -0.02)], plastic(0xe8e4d8, 0.5), Vector3(0, -0.0015, 0), 16)
 	tube(g, [Vector3(0, -0.018, 0), Vector3(0.004, -0.15, 0.002), Vector3(0, -0.28, 0)], 0.0028, mat(0x222222, 0.7), 6)
 	lathe(g, [Vector2(0.0, 0.0), Vector2(0.018, 0.0), Vector2(0.018, 0.03), Vector2(0.022, 0.034), Vector2(0.022, 0.05), Vector2(0.0, 0.05)], plastic(0x2c2c2c, 0.5), Vector3(0, -0.325, 0), 14)
 	var bulb_m := mat(0xf6efdc, 0.25, 0.0, {"emit": 0xb89a6a, "emit_e": 0.5})

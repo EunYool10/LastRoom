@@ -3424,7 +3424,7 @@
        "w": 0.95,
        "d": 1.9,
        "blanket": "#56606e",
-       "blanket_tex": "blanket_e1",
+       "blanket_tex": "surf/bl_oneroom_a",
        "frame": 9075300
       }
      },

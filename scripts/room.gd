@@ -11,6 +11,9 @@ const NECK_UP := 0.1
 const NECK_BACK := 0.08
 const WALK := 1.45
 const FLASH_E := 2.2
+## 공기 중 먼지 (1.6.0: 안개는 아주 옅게, 치울수록 더 맑아진다)
+const FOG_K := 0.16
+const VFOG := 0.011
 ## 시작 화면 카메라가 도는 빠르기 (라디안/초), 배경을 만들 때 한 프레임에 쓸 시간 (ms)
 const PAN_SPEED := 0.085
 const BG_SLICE_MS := 6
@@ -38,6 +41,8 @@ var stains: Array = []
 var lights: Array = []
 var flies: Array = []
 var walkers: Array = []
+## 깜빡이는 전등의 빛나는 관 (전등 밝기에 맞춰 같이 꺼졌다 켜진다)
+var glows: Array = []
 
 var tool := 1
 var using := false
@@ -105,6 +110,7 @@ func setup(e: Dictionary, state: Dictionary, is_preview := false) -> void:
 	_build_envs()
 	_build_decor()
 	_build_lights()
+	Dressing.dress(self, _switch_x())
 	_build_player()
 	if preview:
 		flash.light_energy = 0.0
@@ -138,19 +144,29 @@ func _build_env() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.05
 	e.ssao_enabled = true
-	e.ssao_intensity = 1.8
+	e.ssao_radius = 0.9
+	e.ssao_intensity = 1.7
+	e.ssao_detail = 0.6
+	e.ssao_light_affect = 0.12
+	# 빛이 벽 · 바닥에 부딪혀 옆으로 번지는 빛 (높음에서만)
+	e.ssil_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
+	e.ssil_radius = 2.2
+	e.ssil_intensity = 0.9
+	e.ssil_normal_rejection = 1.0
 	e.glow_enabled = true
-	e.glow_intensity = 0.4
+	e.glow_intensity = 0.22
+	e.glow_hdr_threshold = 1.15
+	e.glow_bloom = 0.0
 	e.fog_enabled = true
 	e.fog_light_color = fogc.lightened(0.08)
-	e.fog_density = float(R.fog[1]) * 0.5
+	e.fog_density = float(R.fog[1]) * FOG_K
 	e.volumetric_fog_enabled = true
-	e.volumetric_fog_density = 0.025
+	e.volumetric_fog_density = VFOG
 	e.volumetric_fog_albedo = Color(0.85, 0.84, 0.8)
 	e.volumetric_fog_length = 9.0
 	e.adjustment_enabled = true
-	e.adjustment_saturation = 0.82
-	e.adjustment_contrast = 1.08
+	e.adjustment_saturation = 0.92
+	e.adjustment_contrast = 1.04
 	e.adjustment_brightness = float(Game.settings.get("bright", 1.0))
 	e.set_meta("vfog", true)
 	Game.apply_quality_env(e)
@@ -200,43 +216,26 @@ func _surface_mat(tex_name: String, rough: float, detail_kind: String) -> Standa
 
 
 func _build_shell() -> void:
-	var k := "e%d" % int(ep.no)
-	var floor_m := _surface_mat(k + "_floor", 0.72, "scuff")
-	floor_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	Build.sheet(self, W, D, "up", floor_m, Vector3.ZERO, 2.2)
-	var ceil_n := Build.sheet(self, W, D, "up", _surface_mat(k + "_ceil", 1.0, ""), Vector3(0, H, 0), 2.0)
+	# 1.6.0: 벽지 · 장판 · 천장을 실제 크기의 재질로 (폭마다 이음매, 바닥 쪽 때, 누렇게 바램, 곰팡이, 구석 그늘)
+	var style := String(R.wall)
+	var half := Vector3(W / 2.0, H, D / 2.0)
+	Build.sheet(self, W, D, "up", Dressing.surface(style, "floor", half, Vector2(W / 2.0, D / 2.0)), Vector3.ZERO, 1.0)
+	var ceil_n := Build.sheet(self, W, D, "up", Dressing.surface(style, "ceil", half, Vector2(W / 2.0, D / 2.0)), Vector3(0, H, 0), 1.0)
 	ceil_n.rotation.x = PI
-	var bbc := 0xffffff if R.wall == "officetel" else (0x5a4632 if R.wall == "banjiha" else 0x8a7a64)
-	var bb := Build.painted(bbc, 0.46)
-	var bb2 := Build.painted(Build.shade(bbc, -0.06), 0.42)
 	var walls := [[W, Vector3(0, H / 2, -D / 2), 0.0], [W, Vector3(0, H / 2, D / 2), PI], [D, Vector3(-W / 2, H / 2, 0), PI / 2], [D, Vector3(W / 2, H / 2, 0), -PI / 2]]
 	for i in walls.size():
 		var wd: Array = walls[i]
-		var wall_m := _surface_mat("%s_wall%d" % [k, i], 0.92, "")
+		# 벽지는 방 구석에서부터 한 폭씩 붙인다
+		var wall_m := Dressing.surface(style, "wall", half, Vector2(float(wd[0]) / 2.0, H / 2.0))
 		var hole := _wall_hole(i)
 		var q: MeshInstance3D
 		if hole.size.x > 0.0:
-			q = Build.wall_holed(self, wd[0], H, hole, wall_m, wd[1], 2.4)
+			q = Build.wall_holed(self, wd[0], H, hole, wall_m, wd[1], 1.0)
 		else:
-			q = Build.sheet(self, wd[0], H, "wall", wall_m, wd[1], 2.4)
+			q = Build.sheet(self, wd[0], H, "wall", wall_m, wd[1], 1.0)
 		q.rotation.y = wd[2]
-		var n := Vector3(sin(wd[2]), 0, cos(wd[2]))
-		var along := Vector3(cos(wd[2]), 0, -sin(wd[2]))
-		# 걸레받이: 몸판과 위로 깎인 턱. 문이 있는 벽은 문 양옆만
-		var hw: float = float(wd[0]) / 2.0
-		var spans := [[-hw, hw]]
-		if i == 1:
-			spans = [[-hw, hole.position.x - 0.065], [hole.end.x + 0.065, hw]]
-		for sp in spans:
-			var l0: float = sp[0]
-			var l1: float = sp[1]
-			if l1 - l0 < 0.02:
-				continue
-			var c: Vector3 = wd[1] + along * (l0 + l1) / 2.0
-			var b := Build.rbox(self, Vector3(l1 - l0, 0.07, 0.015), 0.003, bb, Vector3(c.x, 0.035, c.z) + n * 0.0075)
-			b.rotation.y = wd[2]
-			var b2 := Build.rbox(self, Vector3(l1 - l0, 0.012, 0.02), 0.004, bb2, Vector3(c.x, 0.074, c.z) + n * 0.01)
-			b2.rotation.y = wd[2]
+	# 걸레받이 (문 양옆만) · 천장 몰딩
+	Dressing.trims(self, style, _wall_hole(1))
 	_static_box(Vector3(W + 0.4, 0.2, D + 0.4), Vector3(0, -0.1, 0))
 	_static_box(Vector3(W + 0.4, 0.2, D + 0.4), Vector3(0, H + 0.1, 0))
 	_static_box(Vector3(W + 0.4, H, 0.2), Vector3(0, H / 2, -D / 2 - 0.1))
@@ -293,10 +292,14 @@ func _ceil_fixture(res: Dictionary, x: float, z: float) -> void:
 	g.position = Vector3(x, H, z)
 
 
+## 문 옆 스위치가 놓인 자리 (벽을 따라 x)
+func _switch_x() -> float:
+	return float(R.door.x) + float(SWITCH_SIDE.get(int(ep.no), 1.0)) * 0.56
+
+
 func _build_fixtures() -> void:
 	var no := int(ep.no)
-	var side: float = SWITCH_SIDE.get(no, 1.0)
-	_wall_fixture(Furn.switch_plate(2 if no in [3, 5] else 1), "s", float(R.door.x) + side * 0.56, 1.2)
+	_wall_fixture(Furn.switch_plate(2 if no in [3, 5] else 1), "s", _switch_x(), 1.2)
 	for o in OUTLETS.get(no, []):
 		_wall_fixture(Furn.outlet(), o[0], o[1], o[2])
 	_ceil_fixture(Furn.smoke_detector(), W * 0.2, D * 0.25)
@@ -315,6 +318,7 @@ func _build_furniture() -> void:
 
 
 func _add_furniture(f: Dictionary) -> void:
+	Furn.room_style = String(R.wall)
 	var res := Build.furniture(f.t, f.get("p", {}))
 	var g: Node3D = res.g
 	g.set_meta("furn", f.t)
@@ -323,6 +327,12 @@ func _add_furniture(f: Dictionary) -> void:
 	g.rotation.y = deg_to_rad(f.get("ry", 0.0))
 	if not preview:
 		_solidify(g)
+	if res.has("glow"):
+		glows.append(res.glow)
+	# 전등 몸통은 제 빛의 그림자를 천장에 드리우지 않는다 (빛이 몸통 아래 점에서 나오므로)
+	if f.t in ["fluoro", "bulb", "ringLight"]:
+		for m in g.find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if res.has("walker"):
 		walkers.append({"n": res.walker, "m": res.walker_m, "x": 0.0, "dir": 1.0, "wait": randf_range(0.5, 3.0), "sp": 1.2, "who": 0})
 
@@ -375,6 +385,7 @@ func _add_item(d: Dictionary) -> void:
 	for u in res.get("uv", []):
 		u.visible = false
 	var it := {"def": d, "root": root, "state": "idle", "hidden": d.get("hidden", false), "base": root.transform}
+	_item_layer(root)
 	var a := _local_aabb(root)
 	var body := StaticBody3D.new()
 	body.collision_layer = L_ITEM
@@ -399,10 +410,17 @@ func _add_item(d: Dictionary) -> void:
 		lr.g.global_position = Vector3(l.pos[0], l.pos[1], l.pos[2])
 		lr.g.global_rotation = Vector3(0, deg_to_rad(l.get("ry", 0.0)), 0)
 		lr.g.set_meta("litter", true)
+		_item_layer(lr.g)
 	if it.hidden:
 		root.visible = false
 		cs.disabled = true
 	items.append(it)
+
+
+## 유품은 따로 그리는 층에 둔다: 벽 · 바닥의 때 그림(데칼)이 물건 위에 묻지 않게
+func _item_layer(root: Node) -> void:
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).layers = Dressing.ITEM_LAYER
 
 
 func _build_envs() -> void:
@@ -423,22 +441,46 @@ func _build_envs() -> void:
 
 
 func _build_lights() -> void:
-	for L in R.lights:
+	var q: String = Game.settings.get("quality", "high")
+	# 그림자는 가장 센 방 조명 하나에 (천장 형광등 · 알전구 · 링 라이트).
+	# 창 바로 앞의 빛은 창밖 스포트라이트가 그림자를 맡으므로 고르지 않는다
+	var main := -1
+	var best := -1.0
+	for i in R.lights.size():
+		if float(R.lights[i].i) > best and not _window_fill(R.lights[i]):
+			best = float(R.lights[i].i)
+			main = i
+	for i in R.lights.size():
+		var L: Dictionary = R.lights[i]
 		var o := OmniLight3D.new()
 		o.light_color = Build.col(int(L.color))
 		o.light_energy = float(L.i) * (1.05 if L.get("name", "") == "ring" else 2.0)
 		o.omni_range = float(L.d)
 		o.omni_attenuation = 1.3
-		o.light_volumetric_fog_energy = 0.6
-		if Game.settings.get("quality", "high") == "high" and lights.is_empty():
+		o.light_volumetric_fog_energy = 0.35
+		# 창 앞 빛이 유리에 동그란 반사점을 만들지 않게
+		if _window_fill(L):
+			o.light_specular = 0.0
+		if q == "high" and i == main:
 			o.shadow_enabled = true
-			o.shadow_blur = 1.6
+			o.shadow_blur = 1.4
+			o.shadow_bias = 0.03
 			o.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 		add_child(o)
 		o.position = Vector3(L.pos[0], L.pos[1], L.pos[2])
 		lights.append({"light": o, "base": o.light_energy, "flicker": L.get("flicker", false), "name": L.get("name", ""), "on": true})
 	if R.lights.any(func(l): return l.get("flicker", false)) and not preview:
 		Sfx.set_loop("hum", 0.12)
+	Dressing.window_lights(self, "high" if q == "high" and not Game.touch else "low")
+
+
+## 창 유리에서 70 cm 안에 있는 방 조명 = 창으로 드는 빛을 채우는 보조광
+func _window_fill(L: Dictionary) -> bool:
+	var lp := Vector3(L.pos[0], L.pos[1], L.pos[2])
+	for f in R.furniture:
+		if f.t == "window" and lp.distance_to(Vector3(f.x, f.get("y", 0.0), f.z)) < 0.7:
+			return true
+	return false
 
 
 func _build_player() -> void:
@@ -477,13 +519,13 @@ func _build_player() -> void:
 	flash.shadow_enabled = Game.settings.get("quality", "high") != "low"
 	flash.light_volumetric_fog_energy = 1.2
 	flash.position = Vector3(0.06, -0.05, 0)
-	flash.light_cull_mask = 1
+	flash.light_cull_mask = 1 | Dressing.ITEM_LAYER
 	cam.add_child(flash)
 	var fill := OmniLight3D.new()
 	fill.light_color = Color(0.8, 0.84, 0.92)
 	fill.light_energy = 0.3
 	fill.omni_range = 2.4
-	fill.light_cull_mask = 1
+	fill.light_cull_mask = 1 | Dressing.ITEM_LAYER
 	cam.add_child(fill)
 	# 팔 전용 빛: 방이 어두워도 손이 보이되 너무 밝지 않게
 	var hand_fill := OmniLight3D.new()
@@ -506,18 +548,69 @@ func _build_flies() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.instance_count = 14
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.009, 0.004, 0.006)
-		mm.mesh = bm
+		mm.mesh = _fly_mesh()
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = Build.mat(0x050505, 0.4)
+		mmi.layers = Dressing.ITEM_LAYER
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 		var ph := []
 		for i in range(14):
 			ph.append([randf() * 6.0, randf() * 6.0, randf() * 6.0, 0.6 + randf() * 1.4])
 		flies.append({"st": st, "mmi": mmi, "ph": ph, "alive": 1.0})
+
+
+## 파리 한 마리: 길쭉한 몸통(머리 · 가슴 · 배)과 뒤로 비스듬히 펼친 투명한 날개 둘. 머리가 +X
+static func _fly_mesh() -> ArrayMesh:
+	var am := ArrayMesh.new()
+	var body := PackedVector3Array()
+	var bn := PackedVector3Array()
+	var parts := [[Vector3(0.0034, 0.0004, 0), Vector3(0.0014, 0.0013, 0.0016)], [Vector3(0.0012, 0.0006, 0), Vector3(0.0019, 0.0016, 0.0017)], [Vector3(-0.0019, 0.0003, 0), Vector3(0.0026, 0.0014, 0.0019)]]
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 8
+	sm.rings = 4
+	var sa := sm.get_mesh_arrays()
+	var sv: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]
+	var sn: PackedVector3Array = sa[Mesh.ARRAY_NORMAL]
+	var si: PackedInt32Array = sa[Mesh.ARRAY_INDEX]
+	var idx := PackedInt32Array()
+	for pt in parts:
+		var base := body.size()
+		var c: Vector3 = pt[0]
+		var r: Vector3 = pt[1]
+		for i in sv.size():
+			body.append(c + sv[i] * r)
+			bn.append((sn[i] / r).normalized())
+		for i in si:
+			idx.append(base + i)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = body
+	arr[Mesh.ARRAY_NORMAL] = bn
+	arr[Mesh.ARRAY_INDEX] = idx
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.surface_set_material(0, Build.mat(0x1a1714, 0.35, 0.1))
+	# 날개: 가슴 위에서 뒤로 비스듬히 (양면)
+	var wv := PackedVector3Array()
+	var wn := PackedVector3Array()
+	for sg in [-1.0, 1.0]:
+		var a := Vector3(0.0012, 0.0021, 0.0004 * sg)
+		var b := Vector3(-0.0048, 0.0023, 0.0034 * sg)
+		var c2 := Vector3(-0.0036, 0.0022, 0.0006 * sg)
+		var e := Vector3(-0.0012, 0.0022, 0.0028 * sg)
+		for tri in [[a, e, b], [a, b, c2]]:
+			for v in tri:
+				wv.append(v)
+				wn.append(Vector3.UP)
+	var warr := []
+	warr.resize(Mesh.ARRAY_MAX)
+	warr[Mesh.ARRAY_VERTEX] = wv
+	warr[Mesh.ARRAY_NORMAL] = wn
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, warr)
+	am.surface_set_material(1, Build.mat(0xc8ccd0, 0.2, 0.0, {"alpha": 0.32, "cull_off": true}))
+	return am
 
 
 func _build_tools() -> void:
@@ -1513,8 +1606,8 @@ func _physics_process(dt: float) -> void:
 	_update_lights()
 	var c := _counts()
 	var e := world_env.environment
-	e.fog_density = float(R.fog[1]) * 0.5 * (0.4 + 0.6 * (1.0 - c.avg))
-	e.volumetric_fog_density = 0.025 * (0.35 + 0.65 * (1.0 - c.avg))
+	e.fog_density = float(R.fog[1]) * FOG_K * (0.4 + 0.6 * (1.0 - c.avg))
+	e.volumetric_fog_density = VFOG * (0.35 + 0.65 * (1.0 - c.avg))
 	var period := 3.1 if using else 4.3
 	breath_t += dt
 	if breath_t >= period:
@@ -1645,8 +1738,20 @@ func _update_lights() -> void:
 			else:
 				var f := sin(t * 13.0) + sin(t * 31.7) + sin(t * 3.3)
 				L.light.light_energy = 0.0 if f > 2.1 else L.base * (0.2 if randf() < 0.02 else 1.0)
+			for gm in glows:
+				_glow_level(gm, L.light.light_energy / maxf(L.base, 0.001))
 	if flash_on:
 		flash.light_energy = FLASH_E * (0.3 if randf() < 0.004 and not calm else 1.0)
+
+
+## 형광등 관의 빛: k = 0(꺼짐) ~ 1(켜짐). 꺼지면 관이 우윳빛 유리로 돌아간다
+func _glow_level(gm: MeshInstance3D, k: float) -> void:
+	var m := gm.material_override as StandardMaterial3D
+	if m == null:
+		return
+	if not gm.has_meta("e0"):
+		gm.set_meta("e0", m.emission_energy_multiplier)
+	m.emission_energy_multiplier = float(gm.get_meta("e0")) * clampf(k, 0.04, 1.2)
 
 
 ## 2장 창밖: 이따금 사람들의 다리가 지나간다 (두 걸음 그림을 번갈아)
@@ -1754,6 +1859,7 @@ func build_background(e: Dictionary, state: Dictionary) -> void:
 	_build_envs()
 	_build_decor()
 	_build_lights()
+	Dressing.dress(self, _switch_x())
 	_build_player()
 	flash.light_energy = 0.0
 	bg_done = true

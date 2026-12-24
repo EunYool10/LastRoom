@@ -5,7 +5,7 @@ const RoomScript := preload("res://scripts/room.gd")
 const InspectScript := preload("res://scripts/inspect.gd")
 const BoardScript := preload("res://scripts/board.gd")
 const SAVE_PATH := "user://save.json"
-const VERSION := "1.5.2"
+const VERSION := "1.6.0"
 const CONTACT := "eunyool100208@gmail.com"
 
 var EPISODES: Array = []
@@ -153,6 +153,8 @@ func _ready() -> void:
 			at.opening_shots(test)
 		elif args.has("--titleprobe"):
 			at.title_build_probe()
+		elif args.has("--looks"):
+			at.looks(test, ei)
 		elif args.has("--roomshots"):
 			at.room_shots(test, ei if args.has("--one") else -1)
 		elif args.has("--modelsheet"):
@@ -3259,6 +3261,7 @@ func apply_view() -> void:
 func apply_quality_env(e: Environment) -> void:
 	var q: String = settings.get("quality", "high")
 	e.ssao_enabled = q == "high"
+	e.ssil_enabled = q == "high" and e.ssil_enabled
 	e.glow_enabled = q != "low"
 	if e.has_meta("vfog"):
 		e.volumetric_fog_enabled = q == "high"
